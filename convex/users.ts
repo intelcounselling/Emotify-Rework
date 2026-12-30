@@ -907,49 +907,41 @@ export const markScreeningComplete = mutation({
   },
 });
 
-async function doSeedAdmin(ctx: any) {
-  const existing = await ctx.db
-    .query("users")
-    .withIndex("by_mobile_number", (q: any) => q.eq("mobile_number", "1234567890"))
-    .first();
-
-  if (existing) {
-    return { userId: existing._id, message: "Admin already seeded" };
-  }
-
-  const password_hash = await hashPassword("adminpassword");
-  const userId = await ctx.db.insert("users", {
-    clerkId: "seed-admin",
-    full_name: "Admin User",
-    mobile_number: "1234567890",
-    password_hash,
-    role: "admin",
-    status: "active",
-    is_first_login: false,
-    created_at: Date.now(),
-    updated_at: Date.now(),
-    onboardingComplete: true,
-    screeningComplete: true,
-    biometricEnabled: false,
-  });
-
-  return { userId, message: "Admin seeded successfully." };
-}
-
-/** Seed a default admin user (Admin only) */
-export const seedAdmin = mutation({
-  args: {},
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-    return await doSeedAdmin(ctx);
-  },
-});
-
-/** Internal admin seeding for backend setup / deploy scripts */
+/**
+ * Create an admin account. Internal only: run it from the CLI with your own
+ * phone number and password, never a default written in the code.
+ */
 export const seedAdminInternal = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    return await doSeedAdmin(ctx);
+  args: { mobile: v.string(), password: v.string() },
+  handler: async (ctx, { mobile, password }) => {
+    if (!/^\d{10}$/.test(mobile)) throw new Error("Phone number must be 10 digits.");
+    if (password.length < 10) throw new Error("Password must be at least 10 characters.");
+
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_mobile_number", (q) => q.eq("mobile_number", mobile))
+      .first();
+    if (existing) {
+      // Never report success for a number that belongs to a non-admin.
+      if (existing.role !== "admin") throw new Error("That phone number is already in use.");
+      return { userId: existing._id, message: "Admin already exists." };
+    }
+
+    const userId = await ctx.db.insert("users", {
+      full_name: "Admin User",
+      mobile_number: mobile,
+      password_hash: await hashPassword(password),
+      role: "admin",
+      status: "active",
+      is_first_login: false,
+      created_at: Date.now(),
+      updated_at: Date.now(),
+      onboardingComplete: true,
+      screeningComplete: true,
+      biometricEnabled: false,
+    });
+
+    return { userId, message: "Admin seeded successfully." };
   },
 });
 

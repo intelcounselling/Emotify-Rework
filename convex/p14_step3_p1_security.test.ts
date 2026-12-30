@@ -245,35 +245,24 @@ describe("P14 Step 3: P1 Privacy, Authorization & Data Integrity Remediation Sui
   // EMOT-SEC-02: Public Default Admin Seeding
   // =========================================================================
 
-  test("SEC-P1-12: Anonymous seedAdmin rejected", async () => {
-    const { anon } = await setupSecurityEnvironment();
+  test("SEC-P1-12: admin seeding rejects weak passwords", async () => {
+    const { t } = await setupSecurityEnvironment();
 
     await expect(
-      anon.mutation(api.users.seedAdmin, {})
-    ).rejects.toThrow(/(Unauthenticated|Unauthorized)/i);
+      t.mutation(internal.users.seedAdminInternal, { mobile: "9000000001", password: "short" })
+    ).rejects.toThrow(/at least 10/);
   });
 
-  test("SEC-P1-13: seedAdmin cannot recreate default admin credentials publicly", async () => {
-    const { anon, authedA, authedCounselor, authedAdmin, t } = await setupSecurityEnvironment();
+  test("SEC-P1-13: seeding never claims a student's number as admin", async () => {
+    const { t } = await setupSecurityEnvironment();
+    const args = { mobile: "9000000001", password: "long-test-password" };
 
-    // Student cannot invoke seedAdmin
-    await expect(
-      authedA.mutation(api.users.seedAdmin, {})
-    ).rejects.toThrow(/Unauthorized/i);
+    const first = await t.mutation(internal.users.seedAdminInternal, args);
+    const again = await t.mutation(internal.users.seedAdminInternal, args);
+    expect(again.userId).toBe(first.userId);
 
-    // Counselor cannot invoke seedAdmin
-    await expect(
-      authedCounselor.mutation(api.users.seedAdmin, {})
-    ).rejects.toThrow(/Unauthorized/i);
-
-    // Only authorized admin can invoke seedAdmin
-    const res = await authedAdmin.mutation(api.users.seedAdmin, {});
-    expect(res).toBeDefined();
-
-    // Verify anonymous caller still cannot invoke it after seeding
-    await expect(
-      anon.mutation(api.users.seedAdmin, {})
-    ).rejects.toThrow(/(Unauthenticated|Unauthorized)/i);
+    await t.run(async (ctx) => ctx.db.patch(first.userId, { role: "patient" }));
+    await expect(t.mutation(internal.users.seedAdminInternal, args)).rejects.toThrow(/already in use/);
   });
 
   // =========================================================================

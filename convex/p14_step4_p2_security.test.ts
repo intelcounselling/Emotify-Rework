@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { expect, test, describe, vi, beforeAll, afterAll } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { assignAllPatientsToCounsellors } from "../test-utils/identity";
 import type { Id } from "./_generated/dataModel";
@@ -367,13 +367,14 @@ describe("P14 Step 4: P2 Security & Performance Hardening Suite", () => {
     });
   });
 
-  test("SEC-P2-13: seedAdmin does NOT return plaintext credentials in message", async () => {
-    const { authedAdmin } = await setupSecurityEnvironment();
+  test("SEC-P2-13: admin seeding does NOT return credentials in its message", async () => {
+    const { t } = await setupSecurityEnvironment();
 
-    const res = await authedAdmin.mutation(api.users.seedAdmin, {});
+    const res = await t.mutation(internal.users.seedAdminInternal, {
+      mobile: "9000000002",
+      password: "long-test-password",
+    });
     expect(res.message).toBe("Admin seeded successfully.");
-    expect(res.message).not.toContain("adminpassword");
-    expect(res.message).not.toContain("1234567890");
   });
 
   test("SEC-P2-14: resetAdminCredentials provides generic user not found error", async () => {
