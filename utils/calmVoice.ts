@@ -19,6 +19,9 @@ async function pickVoice() {
   }
 }
 
+// The picked voice is English, so Indian-language text asks for its own language instead
+const SCRIPTS: [RegExp, string][] = [[/[\u0900-\u097F]/, "hi-IN"], [/[\u0B80-\u0BFF]/, "ta-IN"], [/[\u0C00-\u0C7F]/, "te-IN"]];
+
 export function stopCalm() {
   run += 1;
   clearTimeout(timer);
@@ -53,7 +56,8 @@ export async function speakCalm(text: string, onDone: () => void, clip?: number)
   }
 
   voice ??= await pickVoice().catch(() => undefined);
-  const sentences = text.match(/[^.!?]+[.!?]*/g) ?? [text];
+  const language = SCRIPTS.find(([script]) => script.test(text))?.[1];
+  const sentences = text.match(/[^.!?।]+[.!?।]*/g) ?? [text];
 
   const say = (i: number) => {
     if (mine !== run) return;
@@ -62,7 +66,7 @@ export async function speakCalm(text: string, onDone: () => void, clip?: number)
       if (mine !== run) return;
       timer = setTimeout(() => say(i + 1), PAUSE_MS);
     };
-    Speech.speak(sentences[i].trim(), { voice, rate: 0.9, pitch: 1, onDone: next, onError: next });
+    Speech.speak(sentences[i].trim(), { ...(language ? { language } : { voice }), rate: 0.9, pitch: 1, onDone: next, onError: next });
   };
   say(0);
 }

@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { speakCalm, stopCalm } from "@/utils/calmVoice";
+import React, { createContext, useContext, useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAction } from 'convex/react';
 import { api } from '@/convex/_generated/api';
@@ -82,6 +83,9 @@ export const VoiceProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setVoiceEnabled = useCallback(async (enabled: boolean) => {
     setVoiceEnabledState(enabled);
     if (!enabled) {
+      speechRequest.current += 1;
+      stopCalm();
+      setDeviceSpeaking(false);
       await audioPlayer.stopAudio().catch(() => {});
     }
     try {
@@ -111,7 +115,15 @@ export const VoiceProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return Object.values(AVAILABLE_VOICES);
   }, []);
 
+  // The phone's own voice reads replies when the cloud voice is unavailable.
+  const [deviceSpeaking, setDeviceSpeaking] = useState(false);
+  // Bumped on every stop, so a late failure never starts speaking afterwards.
+  const speechRequest = useRef(0);
+
   const stopAudio = useCallback(async () => {
+    speechRequest.current += 1;
+    stopCalm();
+    setDeviceSpeaking(false);
     setIsLoadingVoice(false);
     setActivePreviewKey(null);
     setActiveSpeakingMessageId(null);
@@ -186,6 +198,18 @@ export const VoiceProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       setIsLoadingVoice(true);
 
+      const request = speechRequest.current;
+      const readWithDeviceVoice = (err: any) => {
+        if (request !== speechRequest.current) return;
+        console.warn('Cloud voice unavailable, using the device voice:', err?.message || err);
+        setIsLoadingVoice(false);
+        setDeviceSpeaking(true);
+        speakCalm(text, () => {
+          setDeviceSpeaking(false);
+          setActiveSpeakingMessageId(null);
+        }).catch(() => setDeviceSpeaking(false));
+      };
+
       try {
         await ttsService.playTextToSpeech(
           text,
@@ -197,22 +221,16 @@ export const VoiceProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setActiveSpeakingMessageId(null);
             setIsLoadingVoice(false);
           },
-          (err) => {
-            console.warn('Text-to-speech error (fallback active):', err?.message || err);
-            setActiveSpeakingMessageId(null);
-            setIsLoadingVoice(false);
-          }
+          readWithDeviceVoice
         );
       } catch (err) {
-        console.warn('Speech playback failed:', err);
-        setActiveSpeakingMessageId(null);
-        setIsLoadingVoice(false);
+        readWithDeviceVoice(err);
       }
     },
     [voiceEnabled, selectedVoice.voiceId, generateSpeechAction, stopAudio]
   );
 
-  const isPlaying = playerStatus === 'playing';
+  const isPlaying = deviceSpeaking || playerStatus === 'playing';
 
   return (
     <VoiceContext.Provider

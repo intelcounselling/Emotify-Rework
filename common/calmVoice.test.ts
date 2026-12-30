@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { JPMR_STEPS } from "../components/jpmr/jpmrData";
 
 const spoken: string[] = [];
+const languages: (string | undefined)[] = [];
 vi.mock("expo-audio", () => ({
   createAudioPlayer: () => { throw new Error("no audio"); },
 }));
 vi.mock("expo-speech", () => ({
   getAvailableVoicesAsync: async () => [],
-  speak: (text: string, opts: { onDone: () => void }) => { spoken.push(text); opts.onDone(); },
+  speak: (text: string, opts: { onDone: () => void; language?: string }) => { spoken.push(text); languages.push(opts.language); opts.onDone(); },
   stop: () => {},
 }));
 
@@ -32,6 +33,14 @@ describe("speakCalm", () => {
     await speakCalm("Let go.", vi.fn(), 1);
     expect(spoken).toEqual(["Let go."]);
     stopCalm();
+  });
+
+  it("asks for the language the text is written in", async () => {
+    languages.length = 0;
+    await speakCalm("\u0928\u092e\u0938\u094d\u0924\u0947\u0964", vi.fn());
+    await speakCalm("Hello.", vi.fn());
+    stopCalm();
+    expect(languages).toEqual(["hi-IN", undefined]);
   });
 
   it("says nothing more once stopped", async () => {
