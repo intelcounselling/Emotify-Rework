@@ -26,18 +26,18 @@ import { useLanguage } from "@/context/LanguageContext";
 
 import { DEMO_MOBILE, DEMO_PASSWORD, prepareDemoStudent } from "@/utils/demo";
 
-import Reanimated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Reanimated, { FadeInDown } from "react-native-reanimated";
 import { toMobile } from "@/utils/phone";
 import { PressScale } from "@/components/ui/PressScale";
 import { LanguageMenu } from "@/components/ui/LanguageMenu";
 import { Decor } from "@/components/svg/Decor";
 
 /**
- * A text field whose characters bounce in. The real input's text is invisible and drawn over,
- * since native text can't be animated and native password dots can't be resized.
+ * A password field with larger dots. The real input's text is invisible and drawn over,
+ * since native password dots can't be resized.
  * ponytail: the caret is drawn at the end only; mid-text editing has no cursor.
  */
-function BouncyInput({ value, renderChar, ...props }: TextInputProps & { value: string; renderChar: (char: string) => React.ReactNode }) {
+function DotInput({ value, ...props }: TextInputProps & { value: string }) {
   const [focused, setFocused] = useState(false);
   const scrollRef = React.useRef<ScrollViewInstance>(null);
   return (
@@ -65,11 +65,9 @@ function BouncyInput({ value, renderChar, ...props }: TextInputProps & { value: 
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
       >
-        {Array.from(value, (char, i) => (
-          <Reanimated.View key={i} entering={ZoomIn.springify().damping(8).stiffness(220)}>
-            {renderChar(char)}
-          </Reanimated.View>
-        ))}
+        {Array.from(value, (char, i) =>
+          props.secureTextEntry ? <View key={i} style={styles.dot} /> : <Text key={i} style={styles.plainChar}>{char}</Text>
+        )}
         {focused && value.length > 0 && <View style={styles.caret} />}
       </ScrollView>
     </View>
@@ -185,26 +183,28 @@ export default function LoginScreen() {
                   <View style={[styles.chip, { backgroundColor: '#2C5140' }]}>
                     <Ionicons name="call-outline" size={16} color="#FFFFFF" />
                   </View>
-                  <BouncyInput
+                  <TextInput
+                    style={[styles.textInput, phone.length > 0 && styles.phoneText]}
                     value={phone}
                     onChangeText={(v) => setPhone(toMobile(v))}
                     placeholder="Mobile number"
                     accessibilityLabel="Mobile number"
+                    placeholderTextColor="#5E6B62"
                     keyboardType="phone-pad"
-                    renderChar={(char) => <Text style={styles.phoneChar}>{char}</Text>}
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
                 <View style={styles.field}>
                   <View style={[styles.chip, { backgroundColor: '#2C5140' }]}>
                     <Ionicons name="lock-closed-outline" size={16} color="#FFFFFF" />
                   </View>
-                  <BouncyInput
+                  <DotInput
                     value={password}
                     onChangeText={setPassword}
                     placeholder={t("auth.password")}
                     accessibilityLabel={t("auth.password")}
                     secureTextEntry={!showPassword}
-                    renderChar={(char) => showPassword ? <Text style={styles.plainChar}>{char}</Text> : <View style={styles.dot} />}
                   />
                   <TouchableOpacity
                     onPress={() => setShowPassword(!showPassword)}
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   chars: { alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, marginRight: 8, backgroundColor: '#1F2A24' },
   plainChar: { fontFamily: Theme.fontFamily.medium, fontSize: 20, color: '#1F2A24', marginRight: 4 },
-  phoneChar: { fontFamily: Theme.fontFamily.bold, fontSize: 16, color: '#1F2A24', marginRight: 3 },
+  phoneText: { fontFamily: Theme.fontFamily.bold, letterSpacing: 3 },
   caret: { width: 2, height: 22, borderRadius: 1, backgroundColor: '#2C5140' },
   eyeIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   errorBox: { backgroundColor: '#FEF2F2', padding: 12, borderRadius: 12, marginBottom: 12 },
