@@ -1,6 +1,6 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
-import Animated, { useReducedMotion, Keyframe } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -54,8 +54,6 @@ export function Face({ size, mouth, fill = 'none' }: { size: number; mouth: stri
   );
 }
 
-const settle = new Keyframe({ 0: { transform: [{ scale: 0.94 }] }, 100: { transform: [{ scale: 1 }] } }).duration(220);
-
 interface MoodDialProps {
   moods: { id: DialMoodId; title: string; sub: string }[];
   selected: string | null;
@@ -66,6 +64,14 @@ export function MoodDial({ moods, selected, onSelect }: MoodDialProps) {
   const current = SEGMENTS.find((s) => s.id === selected);
   const info = moods.find((m) => m.id === selected);
   const { t } = useLanguage();
+
+  // The middle face settles gently each time the pick changes. Scale only: Reanimated's `entering`
+  // animations pin the view's measured position on web, which stranded the face below the card.
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.value = withSequence(withTiming(0.94, { duration: 0 }), withTiming(1, { duration: 220 }));
+  }, [selected, scale]);
+  const settle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   // Each time the screen is entered the segments open like a hand fan. 0 = stacked on the left, 1 = open.
   const still = useReducedMotion();
@@ -143,8 +149,7 @@ export function MoodDial({ moods, selected, onSelect }: MoodDialProps) {
           );
         })}
 
-        {/* Settles gently each time the pick changes */}
-        <Animated.View key={selected ?? 'none'} entering={settle} pointerEvents="none" style={styles.centre}>
+        <Animated.View pointerEvents="none" style={[styles.centre, settle]}>
           <Face size={72} mouth={current?.mouth ?? 'M14 27h12'} fill={current?.deep ?? '#D5ECC6'} />
         </Animated.View>
       </View>
