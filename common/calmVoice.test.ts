@@ -13,7 +13,7 @@ vi.mock("expo-speech", () => ({
   stop: () => {},
 }));
 
-import { PAUSE_MS, speakCalm, stopCalm } from "../utils/calmVoice";
+import { PAUSE_MS, speakCalm, stopCalm, wordsSpoken } from "../utils/calmVoice";
 
 describe("speakCalm", () => {
   afterEach(() => { spoken.length = 0; vi.useRealTimers(); });
@@ -62,4 +62,10 @@ it("has an up-to-date recording for every relaxation script", () => {
       expect(existsSync(`assets/audio/jpmr/${String(i).padStart(2, "0")}-${phase}.mp3`)).toBe(true);
     }
   });
+});
+
+it("reveals words in step with the voice", () => {
+  const line = "Let go. Breathe slowly now.";
+  expect([0, 0.01, 1].map((f) => wordsSpoken(line, f))).toEqual([0, 1, 5]);
+  expect(wordsSpoken(line, 0.5)).toBeLessThan(4);
 });

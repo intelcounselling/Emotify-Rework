@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Dimensions, Animated, ScrollView, } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Dimensions, Animated, ScrollView, useWindowDimensions, } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { CHECKIN_POST_SESSION_HREF, isCheckinReturn } from "@/common/checkinReturn";
 import { useAppAuth } from "@/utils/auth";
@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/Button";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { speakCalm, stopCalm } from "@/utils/calmVoice";
+import { speakCalm, wordsSpoken, stopCalm } from "@/utils/calmVoice";
+import { SpokenText } from "@/components/jpmr/SpokenText";
 import { useCalmMusic } from "@/utils/useCalmMusic";
 import { JPMR_VOICE } from "@/components/jpmr/voiceClips";
 import * as SecureStore from "expo-secure-store";
@@ -295,6 +296,12 @@ export default function JPMRScreen() {
     return () => clearInterval(interval);
   }, [isPlaying, step]);
 
+  // How far the voice has got through the line on screen
+  const [voiceAt, setVoiceAt] = useState({ text: "", fraction: 0 });
+  const follow = (text: string) => (fraction: number) => setVoiceAt({ text, fraction });
+  const { height: windowHeight } = useWindowDimensions();
+  const compact = windowHeight < 760;
+
   // Session state sequencer
   useEffect(() => {
     let timer: any;
@@ -308,7 +315,7 @@ export default function JPMRScreen() {
     if (!currentStepData) return;
 
     if (playState === 'SPEAK_TENSE') {
-      speakCalm(currentStepData.tenseScript, () => setPlayState('TENSE_WAITING'), JPMR_VOICE[activeStep]?.tense);
+      speakCalm(currentStepData.tenseScript, () => setPlayState('TENSE_WAITING'), JPMR_VOICE[activeStep]?.tense, follow(currentStepData.tenseScript));
     } else if (playState === 'TENSE_COUNTDOWN') {
       if (countdown > 0) {
         timer = setTimeout(() => {
@@ -322,7 +329,7 @@ export default function JPMRScreen() {
       speakCalm(currentStepData.releaseScript, () => {
         setPlayState('RELEASE_COUNTDOWN');
         setCountdown(activeStep === 0 ? 6 : 8);
-      }, JPMR_VOICE[activeStep]?.release);
+      }, JPMR_VOICE[activeStep]?.release, follow(currentStepData.releaseScript));
     } else if (playState === 'RELEASE_COUNTDOWN') {
       if (countdown > 0) {
         timer = setTimeout(() => {
@@ -376,14 +383,6 @@ export default function JPMRScreen() {
     } else {
       setPlayState('TENSE_COUNTDOWN');
       setCountdown(5);
-    }
-  };
-
-  const handleCirclePress = () => {
-    if (playState === 'TENSE_WAITING') {
-      handleStartTensing();
-    } else if (waitingForProceed) {
-      handleProceedToNextStep();
     }
   };
 
@@ -486,49 +485,14 @@ export default function JPMRScreen() {
 
   const progress = ((activeStep + 1) / JPMR_STEPS.length) * 100;
 
-  const renderCircleContent = () => {
-    if (waitingForProceed) {
-      return (
-        <View style={styles.circleContent}>
-          <Ionicons name="arrow-forward" size={28} color="#33302D" />
-          <Text style={styles.circleLabel}>Next</Text>
-        </View>
-      );
-    }
-    switch (playState) {
-      case 'SPEAK_TENSE':
-      case 'SPEAK_RELEASE':
-        return (
-          <View style={styles.circleContent}>
-            <Ionicons name="volume-medium-outline" size={30} color="#33302D" />
-            <Text style={styles.circleLabel}>Listen</Text>
-          </View>
-        );
-      case 'TENSE_WAITING':
-        return (
-          <View style={styles.circleContent}>
-            <Ionicons name="play" size={28} color="#33302D" />
-            <Text style={styles.circleLabel}>Start</Text>
-          </View>
-        );
-      case 'TENSE_COUNTDOWN':
-        return (
-          <View style={styles.circleContent}>
-            <ElasticNumber value={countdown} style={styles.circleValue} />
-            <Text style={styles.circleLabel}>Tense</Text>
-          </View>
-        );
-      case 'RELEASE_COUNTDOWN':
-        return (
-          <View style={styles.circleContent}>
-            <ElasticNumber value={countdown} style={styles.circleValue} />
-            <Text style={styles.circleLabel}>Release</Text>
-          </View>
-        );
-      default:
-        return null;
-    }
-  };
+  const script = currentStepData
+    ? (playState === 'SPEAK_TENSE' || playState === 'TENSE_WAITING' || playState === 'TENSE_COUNTDOWN'
+      ? currentStepData.tenseScript
+      : currentStepData.releaseScript)
+    : "";
+  const speaking = playState === 'SPEAK_TENSE' || playState === 'SPEAK_RELEASE';
+  const spoken = !speaking ? Infinity : voiceAt.text === script ? wordsSpoken(script, voiceAt.fraction) : 0;
+  const counting = playState === 'TENSE_COUNTDOWN' || playState === 'RELEASE_COUNTDOWN';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }, { paddingBottom: initialWindowMetrics?.insets.bottom ?? 0 }]}>
@@ -559,6 +523,30 @@ export default function JPMRScreen() {
         )}
       </View>
 
+      {/* STEP 2: Guided Session Player. Everything fits, so it never scrolls */}
+      {step === 2 && currentStepData ? (
+        <View style={styles.player}>
+          <Text style={styles.title}>{currentStepData.title}</Text>
+          <Text style={styles.playerMeta}>Step {activeStep + 1} of {JPMR_STEPS.length} · {formatTime(elapsedTime)}</Text>
+
+          <View style={[styles.media, compact && styles.mediaCompact]}>
+            <JPMRMediaViewer
+              stepIndex={activeStep}
+              stepData={currentStepData}
+              playState={playState}
+              videoUri={videoUri}
+              isPlaying={isPlaying}
+            />
+          </View>
+
+          <View style={styles.cardSpace}>
+            <View style={styles.scriptCard}>
+              {counting && <ElasticNumber value={countdown} style={styles.countValue} />}
+              <SpokenText text={script} spoken={spoken} small={compact} />
+            </View>
+          </View>
+        </View>
+      ) : (
       <ScrollView key={step} bounces={false} overScrollMode="never"
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -596,40 +584,6 @@ export default function JPMRScreen() {
               onPress={handleStartSession}
               style={styles.actionBtn}
             />
-          </View>
-        )}
-
-        {/* STEP 2: Guided Session Player */}
-        {step === 2 && currentStepData && (
-          <View style={styles.stepContent}>
-            <Text style={styles.title}>{currentStepData.title}</Text>
-            <Text style={styles.subtitle}>Step {activeStep + 1} of {JPMR_STEPS.length}</Text>
-
-            <JPMRMediaViewer
-              stepIndex={activeStep}
-              stepData={currentStepData}
-              playState={playState}
-              videoUri={videoUri}
-              isPlaying={isPlaying}
-            />
-
-            <TouchableOpacity
-              activeOpacity={playState === 'TENSE_WAITING' || waitingForProceed ? 0.7 : 1}
-              onPress={handleCirclePress}
-              disabled={!(playState === 'TENSE_WAITING' || waitingForProceed)}
-              style={styles.playerWrapper}
-            >
-              {renderCircleContent()}
-            </TouchableOpacity>
-
-            <Text style={styles.subtitleText}>
-              {playState === 'SPEAK_TENSE' || playState === 'TENSE_WAITING' || playState === 'TENSE_COUNTDOWN'
-                ? currentStepData.tenseScript
-                : currentStepData.releaseScript}
-            </Text>
-
-            <Text style={styles.timerText}>{formatTime(elapsedTime)}</Text>
-
           </View>
         )}
 
@@ -709,6 +663,7 @@ export default function JPMRScreen() {
           </View>
         )}
       </ScrollView>
+      )}
 
       {/* Always in the same place, so there is nothing to hunt for mid-session */}
       {step === 2 && currentStepData && (
@@ -932,19 +887,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: 'transparent',
   },
-  playerWrapper: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#33302D', marginBottom: 16 },
-  circleContentOverlay: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  circleContent: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  circleValue: { fontFamily: Theme.fontFamily.bold, fontSize: 40, lineHeight: 46, color: '#33302D', textAlign: 'center' },
-  circleLabel: { fontFamily: Theme.fontFamily.bold, fontSize: 13, color: '#33302D' },
-  timerText: { fontFamily: Theme.fontFamily.medium, fontSize: 12, color: '#6B655F', marginBottom: 16, fontVariant: ['tabular-nums'] },
+  player: { flex: 1, width: '100%', alignItems: 'center', paddingHorizontal: Theme.spacing.lg, paddingBottom: 12 },
+  playerMeta: { fontFamily: Theme.fontFamily.medium, fontSize: 13, color: '#6B655F', marginBottom: 10, fontVariant: ['tabular-nums'] },
+  media: { width: '100%' },
+  mediaCompact: { transform: [{ scale: 0.72 }], marginVertical: -30 },
+  cardSpace: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', minHeight: 0 },
+  // Square where the screen has room for it, shorter where it doesn't
+  scriptCard: { width: '100%', height: '100%', maxHeight: width - Theme.spacing.lg * 2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 18, borderRadius: 32, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECE7DD', overflow: 'hidden' },
+  countValue: { fontFamily: Theme.fontFamily.bold, fontSize: 36, lineHeight: 42, color: '#33302D', textAlign: 'center' },
   controlRow: {
     flexDirection: 'row',
     gap: Theme.spacing.md,
@@ -1058,5 +1008,4 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.bold,
     fontSize: Theme.fontSize.md,
   },
-  subtitleText: { fontFamily: Theme.fontFamily.medium, fontSize: 15, lineHeight: 22, color: '#5B544E', textAlign: 'center', paddingHorizontal: 8, marginBottom: 12 },
 });
