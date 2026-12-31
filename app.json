@@ -76,11 +76,15 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "4f9d28f2-8302-4f94-8e9d-9f5fc8c2f30c"
+        "projectId": "7d92c224-4f8b-406a-bf22-3d8bcc9d7f5a"
       }
     },
-    "owner": "vineeth07s-team"
+    "owner": "intel-counselling"
   }
 }

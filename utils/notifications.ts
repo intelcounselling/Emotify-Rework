@@ -68,8 +68,6 @@ export async function requestPushPermission(): Promise<PushPermission> {
 
 const STORED_TOKEN_KEY = "push_token";
 
-export const EAS_PROJECT_ID = "4f9d28f2-8302-4f94-8e9d-9f5fc8c2f30c";
-
 export type TokenResult = { ok: true; token: string } | { ok: false; reason: "permission" | "web" | "error"; error: string };
 
 /**
@@ -84,7 +82,7 @@ export async function acquireExpoPushToken(): Promise<TokenResult> {
     await ensureNotificationChannels();
     const permission = await getPushPermission();
     if (permission !== "granted") return { ok: false, reason: "permission", error: `permission ${permission}` };
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? EAS_PROJECT_ID;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
     if (!tokenData?.data) return { ok: false, reason: "error", error: "empty token" };
     console.log("[PUSH] Expo push token obtained for project", projectId);
