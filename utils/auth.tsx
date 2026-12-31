@@ -284,7 +284,8 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
           const elapsed = Date.now() - lastBackgroundTimeRef.current;
           const fifteenMinutes = 15 * 60 * 1000;
           if (elapsed > fifteenMinutes) {
-            if (tokenRef.current) {
+            // "Remember me" keeps the sign-in; only one-off sign-ins time out
+            if (tokenRef.current && !rememberRef.current) {
               console.log("Inactivity limit exceeded. Logging out user automatically.");
               await logout();
             }

@@ -11,6 +11,8 @@ import { Alert,
   TouchableOpacity,
   useWindowDimensions,
   ScrollView,
+  type ScrollViewInstance,
+  type TextInputProps,
 } from "react-native";
 import { useAppAuth } from "@/utils/auth";
 import { useRouter } from "expo-router";
@@ -24,11 +26,55 @@ import { useLanguage } from "@/context/LanguageContext";
 
 import { DEMO_MOBILE, DEMO_PASSWORD, prepareDemoStudent } from "@/utils/demo";
 
-import Reanimated, { FadeInDown } from "react-native-reanimated";
+import Reanimated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { toMobile } from "@/utils/phone";
 import { PressScale } from "@/components/ui/PressScale";
 import { LanguageMenu } from "@/components/ui/LanguageMenu";
 import { Decor } from "@/components/svg/Decor";
+
+/**
+ * A text field whose characters bounce in. The real input's text is invisible and drawn over,
+ * since native text can't be animated and native password dots can't be resized.
+ * ponytail: the caret is drawn at the end only; mid-text editing has no cursor.
+ */
+function BouncyInput({ value, renderChar, ...props }: TextInputProps & { value: string; renderChar: (char: string) => React.ReactNode }) {
+  const [focused, setFocused] = useState(false);
+  const scrollRef = React.useRef<ScrollViewInstance>(null);
+  return (
+    <View style={styles.inputBox}>
+      <TextInput
+        {...props}
+        value={value}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.textInput, value.length > 0 && styles.hiddenText]}
+        caretHidden={value.length > 0}
+        selectionColor="#2C5140"
+        placeholderTextColor="#5E6B62"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        contentContainerStyle={styles.chars}
+        showsHorizontalScrollIndicator={false}
+        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        {Array.from(value, (char, i) => (
+          <Reanimated.View key={i} entering={ZoomIn.springify().damping(8).stiffness(220)}>
+            {renderChar(char)}
+          </Reanimated.View>
+        ))}
+        {focused && value.length > 0 && <View style={styles.caret} />}
+      </ScrollView>
+    </View>
+  );
+}
 
 export default function LoginScreen() {
   const { login, loginWithBiometrics, biometricsEnabled } = useAppAuth();
@@ -139,32 +185,26 @@ export default function LoginScreen() {
                   <View style={[styles.chip, { backgroundColor: '#2C5140' }]}>
                     <Ionicons name="call-outline" size={16} color="#FFFFFF" />
                   </View>
-                  <TextInput
-                    style={styles.textInput}
+                  <BouncyInput
                     value={phone}
                     onChangeText={(v) => setPhone(toMobile(v))}
                     placeholder="Mobile number"
                     accessibilityLabel="Mobile number"
-                    placeholderTextColor="#5E6B62"
                     keyboardType="phone-pad"
-                    autoCapitalize="none"
-                    autoCorrect={false}
+                    renderChar={(char) => <Text style={styles.phoneChar}>{char}</Text>}
                   />
                 </View>
                 <View style={styles.field}>
                   <View style={[styles.chip, { backgroundColor: '#2C5140' }]}>
                     <Ionicons name="lock-closed-outline" size={16} color="#FFFFFF" />
                   </View>
-                  <TextInput
-                    style={styles.textInput}
+                  <BouncyInput
                     value={password}
                     onChangeText={setPassword}
                     placeholder={t("auth.password")}
                     accessibilityLabel={t("auth.password")}
-                    placeholderTextColor="#5E6B62"
                     secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    autoCorrect={false}
+                    renderChar={(char) => showPassword ? <Text style={styles.plainChar}>{char}</Text> : <View style={styles.dot} />}
                   />
                   <TouchableOpacity
                     onPress={() => setShowPassword(!showPassword)}
@@ -263,6 +303,13 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', height: 64, gap: 12, paddingHorizontal: 16, borderRadius: 24, borderCurve: 'continuous', backgroundColor: '#E7EFE2' },
   chip: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   textInput: { flex: 1, height: '100%', minWidth: 0, fontFamily: Theme.fontFamily.medium, fontSize: 16, color: '#1F2A24' },
+  inputBox: { flex: 1, height: '100%', minWidth: 0 },
+  hiddenText: { color: 'transparent' },
+  chars: { alignItems: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5, marginRight: 8, backgroundColor: '#1F2A24' },
+  plainChar: { fontFamily: Theme.fontFamily.medium, fontSize: 20, color: '#1F2A24', marginRight: 4 },
+  phoneChar: { fontFamily: Theme.fontFamily.bold, fontSize: 16, color: '#1F2A24', marginRight: 3 },
+  caret: { width: 2, height: 22, borderRadius: 1, backgroundColor: '#2C5140' },
   eyeIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   errorBox: { backgroundColor: '#FEF2F2', padding: 12, borderRadius: 12, marginBottom: 12 },
   errorText: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: '#B91C1C' },
