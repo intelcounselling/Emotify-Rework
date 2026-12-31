@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import { createNotification, pushCopyFor } from "./notify";
 import { MOBILE_DESTINATION_ROUTES, isNotificationDestination, type NotificationDestination } from "../common/notificationRoutes";
 import { readStoredEmotyPreferences } from "../common/companionName";
-import { resolveAvatarCharacterId, getNotificationAvatarUrl, isStudentUserRole } from "../common/avatarNotification";
+import { resolveAvatarCharacterId, getNotificationAvatarUrl, isStudentUserRole, type AvatarScene } from "../common/avatarNotification";
 
 const FORBIDDEN_LOCKSCREEN_TERMS =
   /depress|anxiety disorder|psychos|suicid|risk|score|symptom|severe|crisis|emergency|attempt|diagnos/i;
@@ -129,9 +129,13 @@ async function sendToExpo(messages: ExpoPushMessage[]): Promise<SendOutcome> {
  * Students get their chosen companion (the app's default companion when none is chosen yet);
  * staff get no image. Expo sends it to FCM from `richContent.image`.
  */
-export function notificationAvatarUrl(role: string | null | undefined, avatarGender: string | null | undefined): string | null {
+export function notificationAvatarUrl(
+  role: string | null | undefined,
+  avatarGender: string | null | undefined,
+  scene?: AvatarScene,
+): string | null {
   if (!isStudentUserRole(role)) return null;
-  return getNotificationAvatarUrl(resolveAvatarCharacterId(avatarGender) ?? DEFAULT_NOTIFICATION_AVATAR);
+  return getNotificationAvatarUrl(resolveAvatarCharacterId(avatarGender) ?? DEFAULT_NOTIFICATION_AVATAR, undefined, scene);
 }
 /** The app's default companion (AvatarContext starts with "female"). */
 const DEFAULT_NOTIFICATION_AVATAR = "girl" as const;
@@ -314,7 +318,7 @@ export const deliverNotification = internalAction({
     const destination: NotificationDestination = isNotificationDestination(delivery.destination) ? delivery.destination : "notifications";
     // Only ids and a destination key travel in the payload; `route` is for older app builds.
     const data = { notificationId: String(args.notificationId), destination, route: MOBILE_DESTINATION_ROUTES[destination] };
-    const avatarUrl = notificationAvatarUrl(delivery.recipientRole, delivery.avatarGender);
+    const avatarUrl = notificationAvatarUrl(delivery.recipientRole, delivery.avatarGender, copy.scene);
 
     const messages: ExpoPushMessage[] = delivery.tokens.map((to: string) => ({
       to,

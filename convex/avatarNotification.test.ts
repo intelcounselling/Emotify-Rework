@@ -7,7 +7,9 @@ import {
   resolveUserAvatarCharacter,
   getNotificationAvatarUrl,
 } from "../common/avatarNotification";
-import { getAvatarBytes, isValidAvatarCharacter } from "./avatarMedia";
+import { getAvatarBytes } from "./avatarMedia";
+import { PUSH_COPY } from "./notify";
+import { validatePrivacySafePushContent } from "./pushNotifications";
 import type { ExpoPushMessage } from "./pushNotifications";
 import { createNotification } from "./notify";
 
@@ -102,18 +104,18 @@ describe("Phase 1 & 2: Avatar Notification Resolution & Fallback", () => {
     const siteUrl = "https://example.convex.site";
 
     const boyUrl = getNotificationAvatarUrl("boy", siteUrl);
-    expect(boyUrl).toBe("https://example.convex.site/api/avatar/boy.jpg");
+    expect(boyUrl).toBe("https://example.convex.site/api/avatar/boy-post.jpg");
     expect(boyUrl).not.toContain("userId");
     expect(boyUrl).not.toContain("token");
 
     const girlUrl = getNotificationAvatarUrl("girl", siteUrl);
-    expect(girlUrl).toBe("https://example.convex.site/api/avatar/girl.jpg");
+    expect(girlUrl).toBe("https://example.convex.site/api/avatar/girl-post.jpg");
     expect(girlUrl).not.toContain("userId");
     expect(girlUrl).not.toContain("token");
 
     // Trailing slash normalization
     expect(getNotificationAvatarUrl("boy", "https://example.convex.site/")).toBe(
-      "https://example.convex.site/api/avatar/boy.jpg"
+      "https://example.convex.site/api/avatar/boy-post.jpg"
     );
   });
 
@@ -126,39 +128,31 @@ describe("Phase 1 & 2: Avatar Notification Resolution & Fallback", () => {
 });
 
 describe("Phase 1 & 2: FCM 1MB Limit Compliance & Binary Asset Delivery", () => {
-  test("AVATAR-ASSET-01: Boy avatar binary asset is valid JPEG and strictly under FCM 1MB limit", () => {
-    const bytes = getAvatarBytes("boy");
-    expect(bytes).not.toBeNull();
-    expect(bytes!.byteLength).toBeGreaterThan(1000); // Has real image content
-    expect(bytes!.byteLength).toBeLessThan(1024 * 1024); // Strictly under 1MB FCM limit
-    // Verify JPEG Magic Number (0xFF, 0xD8, 0xFF)
-    expect(bytes![0]).toBe(0xff);
-    expect(bytes![1]).toBe(0xd8);
-    expect(bytes![2]).toBe(0xff);
+  test("AVATAR-ASSET-01: every buddy and scene is a JPEG under the FCM 1MB limit", () => {
+    for (const who of ["boy", "girl"]) {
+      for (const scene of ["wake", "water", "boat", "moon", "post"]) {
+        const bytes = getAvatarBytes(`${who}-${scene}`)!;
+        expect(Array.from(bytes.slice(0, 3))).toEqual([0xff, 0xd8, 0xff]);
+        expect(bytes.byteLength).toBeLessThan(1024 * 1024);
+      }
+    }
   });
 
-  test("AVATAR-ASSET-02: Girl avatar binary asset is valid JPEG and strictly under FCM 1MB limit", () => {
-    const bytes = getAvatarBytes("girl");
-    expect(bytes).not.toBeNull();
-    expect(bytes!.byteLength).toBeGreaterThan(1000); // Has real image content
-    expect(bytes!.byteLength).toBeLessThan(1024 * 1024); // Strictly under 1MB FCM limit (original was 2.5MB)
-    // Verify JPEG Magic Number (0xFF, 0xD8, 0xFF)
-    expect(bytes![0]).toBe(0xff);
-    expect(bytes![1]).toBe(0xd8);
-    expect(bytes![2]).toBe(0xff);
+  test("AVATAR-ASSET-02: unknown pictures return null", () => {
+    expect(getAvatarBytes("robot-wake")).toBeNull();
+    expect(getAvatarBytes("toString")).toBeNull();
   });
 
-  test("AVATAR-ASSET-03: Invalid avatar character requests return null", () => {
-    expect(getAvatarBytes("unknown" as any)).toBeNull();
-    expect(isValidAvatarCharacter("boy")).toBe(true);
-    expect(isValidAvatarCharacter("girl")).toBe(true);
-    expect(isValidAvatarCharacter("robot")).toBe(false);
+  test("AVATAR-COPY-01: every push message passes the lock-screen privacy check", () => {
+    for (const copy of Object.values(PUSH_COPY)) {
+      if (copy) expect(validatePrivacySafePushContent(copy.title, copy.body)).toBe(true);
+    }
   });
 });
 
 describe("Phase 2: Push Message Payload Construction with Rich Content", () => {
   test("AVATAR-PAYLOAD-01: Rich content image is attached when avatar URL is present", () => {
-    const avatarUrl = "https://example.convex.site/api/avatar/boy.jpg";
+    const avatarUrl = "https://example.convex.site/api/avatar/boy-post.jpg";
     const message: ExpoPushMessage = {
       to: "ExponentPushToken[mock_token_12345]",
       title: "Emotify",
@@ -171,7 +165,7 @@ describe("Phase 2: Push Message Payload Construction with Rich Content", () => {
     };
 
     expect(message.richContent).toBeDefined();
-    expect(message.richContent?.image).toBe("https://example.convex.site/api/avatar/boy.jpg");
+    expect(message.richContent?.image).toBe("https://example.convex.site/api/avatar/boy-post.jpg");
     expect(message.title).toBe("Emotify");
     expect(message.body).toBe("Your appointment status has changed.");
     // Lock-screen message remains clean and contains no URLs or secrets
@@ -242,9 +236,9 @@ describe("Phase 2 & 3: End-to-End Notification Delivery with Brand Icon", () => 
 
     expect(sent.length).toBe(1);
     // Large icon = the student's companion (boy); the status-bar small icon stays the monochrome logo.
-    expect(sent[0].richContent?.image).toMatch(/\/api\/avatar\/boy\.jpg$/);
+    expect(sent[0].richContent?.image).toMatch(/\/api\/avatar\/boy-post\.jpg$/);
     expect(sent[0].channelId).toBe("appointments");
-    expect(sent[0].body).toBe("Your appointment status has changed.");
+    expect(sent[0].body).toBe("News about your appointment. Open when ready.");
   });
 
   test("BRAND-NOTIF-02: deliverNotification delivers general-update notification with the student's avatar as large icon", async () => {
@@ -290,9 +284,9 @@ describe("Phase 2 & 3: End-to-End Notification Delivery with Brand Icon", () => 
     await t.finishAllScheduledFunctions(vi.runAllTimers);
 
     expect(sent.length).toBe(1);
-    expect(sent[0].richContent?.image).toMatch(/\/api\/avatar\/girl\.jpg$/);
+    expect(sent[0].richContent?.image).toMatch(/\/api\/avatar\/girl-post\.jpg$/);
     expect(sent[0].channelId).toBe("default");
-    expect(sent[0].body).toBe("You have an update from Emotify.");
+    expect(sent[0].body).toBe("There's an update for you. Open when ready.");
   });
 
   test("BRAND-NOTIF-03: deliverNotification delivers routine reminder notification with the student's avatar as large icon", async () => {
@@ -338,8 +332,8 @@ describe("Phase 2 & 3: End-to-End Notification Delivery with Brand Icon", () => 
 
     expect(sent.length).toBe(1);
     // No companion chosen yet: the app's default companion (girl) is used.
-    expect(sent[0].richContent?.image).toMatch(/\/api\/avatar\/girl\.jpg$/);
+    expect(sent[0].richContent?.image).toMatch(/\/api\/avatar\/girl-wake\.jpg$/);
     expect(sent[0].channelId).toBe("reminders");
-    expect(sent[0].body).toBe("Time for your morning affirmation. Set an intention for today.");
+    expect(sent[0].body).toBe("Morning. What's one thing you want from today?");
   });
 });

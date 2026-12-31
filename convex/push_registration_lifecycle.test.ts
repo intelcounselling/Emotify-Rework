@@ -115,7 +115,7 @@ describe("self test push", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(sent.map((m) => m.to)).toEqual([TOKEN]);
     expect(sent[0]).toMatchObject({ title: "Emotify notification test", channelId: "default" });
-    expect(sent[0].richContent.image).toMatch(/\/api\/avatar\/boy\.jpg$/);
+    expect(sent[0].richContent.image).toMatch(/\/api\/avatar\/boy-post\.jpg$/);
     const status: any = await as(student).query(api.pushTokens.getMyPushStatus, {});
     expect(status.lastTest).toMatchObject({ pushStatus: "provider_accepted" });
   });
@@ -154,9 +154,9 @@ describe("scheduled notifications", () => {
 
 describe("avatar large icon", () => {
   test("students get their companion (default companion if none chosen); staff and unknown users get none", () => {
-    expect(notificationAvatarUrl("patient", "male")).toMatch(/\/api\/avatar\/boy\.jpg$/);
-    expect(notificationAvatarUrl(undefined, "female")).toMatch(/\/api\/avatar\/girl\.jpg$/);
-    expect(notificationAvatarUrl("patient", null)).toMatch(/\/api\/avatar\/girl\.jpg$/);
+    expect(notificationAvatarUrl("patient", "male", "wake")).toMatch(/\/api\/avatar\/boy-wake\.jpg$/);
+    expect(notificationAvatarUrl(undefined, "female")).toMatch(/\/api\/avatar\/girl-post\.jpg$/);
+    expect(notificationAvatarUrl("patient", null)).toMatch(/\/api\/avatar\/girl-post\.jpg$/);
     expect(notificationAvatarUrl("counsellor", "male")).toBeNull();
     expect(notificationAvatarUrl("admin", null)).toBeNull();
   });

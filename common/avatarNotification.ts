@@ -9,6 +9,9 @@ import { readStoredEmotyPreferences, type StoredEmotyPreferences } from "./compa
 
 export type AvatarCharacterId = "boy" | "girl";
 
+/** What the buddy is doing in the notification picture. */
+export type AvatarScene = "wake" | "water" | "boat" | "moon" | "post";
+
 /**
  * Checks if a user role is a student role.
  * In Emotify, student accounts have role 'patient' (self-registered students),
@@ -57,7 +60,8 @@ export function resolveUserAvatarCharacter(
  */
 export function getNotificationAvatarUrl(
   character: AvatarCharacterId | null | undefined,
-  baseUrl?: string | null
+  baseUrl?: string | null,
+  scene: AvatarScene = "post"
 ): string | null {
   if (!character) return null;
   const rawBase =
@@ -70,5 +74,5 @@ export function getNotificationAvatarUrl(
           : null);
   const base = (rawBase || "").trim().replace(/\/+$/, "");
   if (!base) return null;
-  return `${base}/api/avatar/${character}.jpg`;
+  return `${base}/api/avatar/${character}-${scene}.jpg`;
 }

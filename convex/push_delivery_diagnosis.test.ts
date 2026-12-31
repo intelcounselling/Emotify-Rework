@@ -101,9 +101,9 @@ describe("admin-created appointment -> student's phone", () => {
     await adminCreatesAppointment();
     await runScheduled(); // includes the receipt check 15 minutes later
 
-    const toPhone = sent.filter((m) => m.body === "You have a new appointment request.");
+    const toPhone = sent.filter((m) => m.body === "A new appointment request is here.");
     expect(toPhone).toHaveLength(1);
-    expect(toPhone[0]).toMatchObject({ to: TOKEN, title: "Emotify", channelId: "appointments", priority: "high", sound: "default" });
+    expect(toPhone[0]).toMatchObject({ to: TOKEN, title: "Special delivery", channelId: "appointments", priority: "high", sound: "default" });
     expect(toPhone[0].data).toMatchObject({ destination: "appointments", route: "/(auth)/tools/appointments" });
     expect(JSON.stringify(toPhone[0])).not.toMatch(/Check-in|Follow-up|11:00|Delta/);
 

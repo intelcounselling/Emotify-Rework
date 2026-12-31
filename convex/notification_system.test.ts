@@ -172,12 +172,12 @@ describe("OS push delivery", () => {
     // Every message to the student's devices (assignment + confirmation) is privacy-safe.
     const toStudent = sent.filter((m) => m.to === TOKEN_A || m.to === TOKEN_B);
     for (const m of toStudent) {
-      expect(m.title).toBe("Emotify");
+      expect(m.title).toBe("Special delivery");
       expect(Object.keys(m.data).sort()).toEqual(["destination", "notificationId", "route"]);
       expect(ALLOWED_NOTIFICATION_ROUTES.has(m.data.route)).toBe(true);
       expect(JSON.stringify(m)).not.toMatch(/Alpha|Counsellor A|Check-in|Talk|10:00|80[0-9]/);
     }
-    const confirmation = toStudent.filter((m) => m.body === "Your appointment status has changed.");
+    const confirmation = toStudent.filter((m) => m.body === "News about your appointment. Open when ready.");
     expect(confirmation.map((m) => m.to).sort()).toEqual([TOKEN_A, TOKEN_B].sort());
     expect(confirmation.every((m) => m.channelId === "appointments" && m.data.destination === "appointments")).toBe(true);
     const tokens = await t.run(async (ctx) => (await ctx.db.query("pushTokens").collect()).map((r) => r.token));

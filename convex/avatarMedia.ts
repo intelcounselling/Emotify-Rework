@@ -1,12 +1,8 @@
 /**
  * Binary avatar delivery for Convex HTTP router.
- * Provides optimized in-memory JPEG byte buffers for Emotify boy and girl avatars.
+ * Provides the JPEG bytes of the buddy notification pictures.
  */
-import {
-  BOY_AVATAR_NOTIFICATION_BASE64,
-  GIRL_AVATAR_NOTIFICATION_BASE64,
-} from "./avatarAssets";
-import type { AvatarCharacterId } from "../common/avatarNotification";
+import { AVATAR_PICTURES } from "./avatarAssets";
 
 export function decodeBase64(base64: string): Uint8Array {
   if (typeof Buffer !== "undefined") {
@@ -20,25 +16,7 @@ export function decodeBase64(base64: string): Uint8Array {
   return bytes;
 }
 
-let cachedBoyBytes: Uint8Array | null = null;
-let cachedGirlBytes: Uint8Array | null = null;
-
-export function getAvatarBytes(character: AvatarCharacterId): Uint8Array | null {
-  if (character === "boy") {
-    if (!cachedBoyBytes) {
-      cachedBoyBytes = decodeBase64(BOY_AVATAR_NOTIFICATION_BASE64);
-    }
-    return cachedBoyBytes;
-  }
-  if (character === "girl") {
-    if (!cachedGirlBytes) {
-      cachedGirlBytes = decodeBase64(GIRL_AVATAR_NOTIFICATION_BASE64);
-    }
-    return cachedGirlBytes;
-  }
-  return null;
-}
-
-export function isValidAvatarCharacter(char: string): char is AvatarCharacterId {
-  return char === "boy" || char === "girl";
+/** `name` is "<character>-<scene>", e.g. "girl-wake". */
+export function getAvatarBytes(name: string): Uint8Array | null {
+  return Object.hasOwn(AVATAR_PICTURES, name) ? decodeBase64(AVATAR_PICTURES[name]) : null;
 }

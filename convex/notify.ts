@@ -1,6 +1,7 @@
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { isNotificationDestination, type NotificationDestination } from "../common/notificationRoutes";
+import type { AvatarScene } from "../common/avatarNotification";
 
 /**
  * Single writer for user notifications (see EMOTIFY_NOTIFICATION_EVENT_MATRIX.md).
@@ -20,38 +21,40 @@ export interface PushCopy {
   title: string;
   body: string;
   channelId: PushChannel;
+  /** Picture for students (default "post"); staff get none. */
+  scene?: AvatarScene;
 }
 
 /** OS push copy per notification type. `null` (or absent) = in-app only. */
 export const PUSH_COPY: Record<string, PushCopy | null> = {
   // Student
   appointment_requested: null, // the student just did this in the app
-  appointment_confirmed: { title: "Emotify", body: "Your appointment status has changed.", channelId: "appointments" },
-  appointment_declined: { title: "Emotify", body: "Your appointment status has changed.", channelId: "appointments" },
-  appointment_reschedule_proposed: { title: "Emotify", body: "Your appointment status has changed.", channelId: "appointments" },
-  appointment_cancelled: { title: "Emotify", body: "Your appointment status has changed.", channelId: "appointments" },
-  appointment_reconfirm_needed: { title: "Emotify", body: "Your appointment status has changed.", channelId: "appointments" },
+  appointment_confirmed: { title: "Special delivery", body: "News about your appointment. Open when ready.", channelId: "appointments" },
+  appointment_declined: { title: "About your appointment", body: "Something changed. Open when you're ready.", channelId: "appointments" },
+  appointment_reschedule_proposed: { title: "About your appointment", body: "Something changed. Open when you're ready.", channelId: "appointments" },
+  appointment_cancelled: { title: "About your appointment", body: "Something changed. Open when you're ready.", channelId: "appointments" },
+  appointment_reconfirm_needed: { title: "About your appointment", body: "Something changed. Open when you're ready.", channelId: "appointments" },
   appointment_completed: null,
-  appointment_proposed: { title: "Emotify", body: "You have a new appointment request.", channelId: "appointments" },
+  appointment_proposed: { title: "Special delivery", body: "A new appointment request is here.", channelId: "appointments" },
   appointment_transferred: null,
   counsellor_unassigned: null,
-  counsellor_assigned: { title: "Emotify", body: "You have an update from Emotify.", channelId: "default" },
+  counsellor_assigned: { title: "Special delivery", body: "There's an update for you. Open when ready.", channelId: "default" },
   // Care follow-ups (shared pipeline)
-  follow_up_created: { title: "Emotify", body: "A care follow-up has been scheduled for you.", channelId: "appointments" },
-  follow_up_completed: { title: "Emotify", body: "A care follow-up has been marked complete.", channelId: "appointments" },
+  follow_up_created: { title: "A note for you", body: "A care follow-up has been scheduled.", channelId: "appointments" },
+  follow_up_completed: { title: "A note for you", body: "A care follow-up has been marked complete.", channelId: "appointments" },
   // Adaptive Student Engagement
-  engagement_morning: { title: "Emotify", body: "Time for your morning check-in. How are you feeling today?", channelId: "reminders" },
-  engagement_microgoal: { title: "Emotify", body: "A small step is waiting for you today. Ready to take it?", channelId: "reminders" },
+  engagement_morning: { title: "*yawns*", body: "I only just got up too. How did you wake up?", channelId: "reminders", scene: "wake" },
+  engagement_microgoal: { title: "I watered our plant", body: "Your turn: one tiny thing for you.", channelId: "reminders", scene: "water" },
   // The engagement engine names its afternoon (MicroGoal) window "engagement_afternoon"; without
   // this entry that notification was saved in-app but never pushed. Same copy as above.
-  engagement_afternoon: { title: "Emotify", body: "A small step is waiting for you today. Ready to take it?", channelId: "reminders" },
-  engagement_evening: { title: "Emotify", body: "Take a quiet moment to reflect on your day.", channelId: "reminders" },
-  engagement_night: { title: "Emotify", body: "Time to unwind and relax tonight.", channelId: "reminders" },
+  engagement_afternoon: { title: "I watered our plant", body: "Your turn: one tiny thing for you.", channelId: "reminders", scene: "water" },
+  engagement_evening: { title: "Saved you a seat", body: "Tell me one thing about today, big or small.", channelId: "reminders", scene: "boat" },
+  engagement_night: { title: "Psst, the moon is up", body: "You can put today down now.", channelId: "reminders", scene: "moon" },
   // Daily Routines & MicroGoals (Phase 8 & 9)
-  routine_morning: { title: "Emotify", body: "Time for your morning affirmation. Set an intention for today.", channelId: "reminders" },
-  routine_evening: { title: "Emotify", body: "Notice small good moments from today before winding down.", channelId: "reminders" },
-  microgoal_reminder: { title: "Emotify", body: "A quick small step is waiting for you today. Ready to continue?", channelId: "reminders" },
-  reminder: { title: "Emotify", body: "You have a gentle reminder waiting in Emotify.", channelId: "reminders" },
+  routine_morning: { title: "*yawns*", body: "Morning. What's one thing you want from today?", channelId: "reminders", scene: "wake" },
+  routine_evening: { title: "Saved you a seat", body: "Let's find one small good moment from today.", channelId: "reminders", scene: "boat" },
+  microgoal_reminder: { title: "I watered our plant", body: "Your small step is still here when you are.", channelId: "reminders", scene: "water" },
+  reminder: { title: "Just me", body: "I'm here when you have a minute.", channelId: "reminders", scene: "water" },
   // Counsellor
   appointment_request_received: { title: "Emotify", body: "You have a new appointment request.", channelId: "appointments" },
   appointment_updated: { title: "Emotify", body: "An appointment has been updated.", channelId: "appointments" },

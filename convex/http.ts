@@ -60,8 +60,8 @@ http.route({
   }),
 });
 
-function avatarResponse(character: "boy" | "girl"): Response {
-  const bytes = getAvatarBytes(character);
+function avatarResponse(name: string): Response {
+  const bytes = getAvatarBytes(name);
   if (!bytes) {
     return new Response(JSON.stringify({ error: "Avatar not found" }), {
       status: 404,
@@ -79,29 +79,14 @@ function avatarResponse(character: "boy" | "girl"): Response {
   });
 }
 
-// Notification avatar delivery for boy and girl Emotify characters
+// Notification pictures: /api/avatar/<character>-<scene>.jpg
 http.route({
-  path: "/api/avatar/boy",
+  pathPrefix: "/api/avatar/",
   method: "GET",
-  handler: httpAction(async () => avatarResponse("boy")),
-});
-
-http.route({
-  path: "/api/avatar/boy.jpg",
-  method: "GET",
-  handler: httpAction(async () => avatarResponse("boy")),
-});
-
-http.route({
-  path: "/api/avatar/girl",
-  method: "GET",
-  handler: httpAction(async () => avatarResponse("girl")),
-});
-
-http.route({
-  path: "/api/avatar/girl.jpg",
-  method: "GET",
-  handler: httpAction(async () => avatarResponse("girl")),
+  handler: httpAction(async (_ctx, req) => {
+    const file = new URL(req.url).pathname.split("/").pop() ?? "";
+    return avatarResponse(file.replace(/\.jpg$/, ""));
+  }),
 });
 
 export default http;
