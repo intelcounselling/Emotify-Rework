@@ -472,17 +472,15 @@ export const evaluateMicroGoalReminders = internalMutation({
     let skippedCount = 0;
     const dispatchedDetails: Array<{ goalId: string; recipientId: string }> = [];
 
+    // One reminder per student, however many goals are open
+    const byStudent = new Map<string, typeof candidateGoals>();
     for (const goal of candidateGoals) {
-      // Latest state check immediately before sending:
-      // Verify goal is STILL incomplete and not skipped
-      const freshGoal = await ctx.db.get(goal._id);
-      if (!freshGoal || freshGoal.completed || freshGoal.skipped) {
-        skippedCount++;
-        continue;
-      }
+      byStudent.set(goal.userId, [...(byStudent.get(goal.userId) ?? []), goal]);
+    }
 
+    for (const [userId, goals] of byStudent) {
       // Check student notification preferences & quiet hours
-      const user = await ctx.db.get(goal.userId as Id<"users">);
+      const user = await ctx.db.get(userId as Id<"users">);
       if (!user) {
         skippedCount++;
         continue;
@@ -505,43 +503,33 @@ export const evaluateMicroGoalReminders = internalMutation({
         continue;
       }
 
-      // Deduplication key per goal
-      const dedupeKey = `microgoal_60m:${goal._id}`;
-      const existingNotif = await ctx.db
-        .query("notifications")
-        .withIndex("by_recipient_and_dedupe", (q) =>
-          q.eq("recipientId", goal.userId).eq("dedupeKey", dedupeKey)
-        )
-        .first();
-
-      if (existingNotif) {
-        skippedCount++;
-        continue;
-      }
-
-      // Choose gentle nudge message
+      const goal = goals[0];
       const nudgeIndex = Math.abs(goal.createdAt) % MICROGOAL_REMINDER_COPY.sixtyMinuteNudges.length;
-      const nudgeMessage = MICROGOAL_REMINDER_COPY.sixtyMinuteNudges[nudgeIndex];
 
+      // The key holds the student's local day, so later goals that day stay quiet
       const { created } = await createNotification(ctx, {
-        recipientId: goal.userId,
+        recipientId: userId,
         type: "microgoal_reminder",
         title: MICROGOAL_REMINDER_COPY.notificationTitle,
-        message: nudgeMessage,
+        message:
+          goals.length > 1
+            ? `You have ${goals.length} small goals waiting. One is enough to start.`
+            : MICROGOAL_REMINDER_COPY.sixtyMinuteNudges[nudgeIndex],
         priority: "low",
         destination: "microgoals",
         relatedId: goal._id,
-        dedupeKey,
+        dedupeKey: `microgoal_60m:${userId}:${time.localDateStr}`,
         category: "engagement",
       });
 
-      if (created) {
-        sentCount++;
-        dispatchedDetails.push({ goalId: goal._id, recipientId: goal.userId });
-        await ctx.db.patch(goal._id, {
-          nudgeSentAt: nowMs,
-          reminderStatus: "nudged_60m",
-        });
+      if (!created) {
+        skippedCount++;
+        continue;
+      }
+      sentCount++;
+      for (const covered of goals) {
+        dispatchedDetails.push({ goalId: covered._id, recipientId: userId });
+        await ctx.db.patch(covered._id, { nudgeSentAt: nowMs, reminderStatus: "nudged_60m" });
       }
     }
 

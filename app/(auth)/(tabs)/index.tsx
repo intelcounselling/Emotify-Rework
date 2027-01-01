@@ -7,6 +7,7 @@ import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Theme } from "@/constants/Theme";
+import { initialWindowMetrics } from "react-native-safe-area-context";
 import { EMOTIONS } from "@/constants/Screening";
 import {
   getDailyCheckinNextStep,
@@ -729,7 +730,8 @@ export default function DashboardScreen() {
           setStatusBarStyle(scrollY.current > 200 ? "dark" : "light");
         }}
       >
-        <View style={styles.header}>
+        {/* Date and bell sit just under the status bar, whatever its height */}
+        <View style={[styles.header, { paddingTop: Math.max((initialWindowMetrics?.insets.top ?? 0) + 2, 32) }]}>
           <HeaderArt />
           <View style={styles.headerTopRow}>
             <View style={styles.headerDateRow}>
@@ -1388,13 +1390,13 @@ function stylesFactory(colors: any) {
     paddingBottom: 100, // Just clears the floating tab bar
   },
   // Full-bleed tint that takes its colour from today's mood.
-  header: { marginHorizontal: -Theme.spacing.lg, marginTop: -60, paddingTop: 52, paddingBottom: 44, paddingHorizontal: Theme.spacing.lg, backgroundColor: '#FDE0C4', overflow: 'hidden' },
+  header: { marginHorizontal: -Theme.spacing.lg, marginTop: -60, paddingTop: 52, paddingBottom: 36, paddingHorizontal: Theme.spacing.lg, backgroundColor: '#FDE0C4', overflow: 'hidden' },
   // Rounded page sheet that slides up over the header art
   headerSheet: { height: 28, marginTop: -28, marginHorizontal: -Theme.spacing.lg, backgroundColor: '#FDFBF6', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerDateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerGreetingRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  headerName: { fontFamily: Theme.fontFamily.bold, fontSize: 36, color: '#33302D'},
+  headerGreetingRow: { flexDirection: 'row', alignItems: 'center', marginTop: 0 },
+  headerName: { fontFamily: Theme.fontFamily.bold, fontSize: 30,color: '#33302D'},
   headerEdge: { position: 'absolute', left: 0, right: 0, bottom: -1 },
   greeting: { fontFamily: Theme.fontFamily.medium, fontSize: 20, color: '#33302D'},
   date: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: '#6B5546' },
@@ -2184,8 +2186,8 @@ function stylesFactory(colors: any) {
   safetyActionTextPrimary: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: '#FFFFFF' },
   safetyActionBtnSecondary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, flex: 1, minHeight: 32, paddingHorizontal: 4, backgroundColor: '#FFFFFF' },
   safetyActionTextSecondary: { fontFamily: Theme.fontFamily.bold, fontSize: 11, color: '#1F2A24' },
-  companionRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 },
-  bubbleCard: { flex: 1, padding: 14, borderRadius: 20, borderCurve: 'continuous', backgroundColor: '#FFFFFF' },
+  companionRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
+  bubbleCard: { flex: 1, padding: 10,borderRadius: 20, borderCurve: 'continuous', backgroundColor: '#FFFFFF' },
   bubbleLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
   bubbleGo: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#33302D' },
   };

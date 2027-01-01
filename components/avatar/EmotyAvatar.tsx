@@ -12,6 +12,7 @@ import { useAvatar } from '@/context/AvatarContext';
 import { resolveAvatarPresentationState } from '@/common/avatarPresentation';
 import { AVATAR_EMOTION_STATE, avatarEmotionForState, type AvatarEmotion } from '@/common/avatarEmotion';
 import { getEmotyCharacter, toEmotyCharacterId } from './emotyAvatarConfig';
+import { findCompanion, type CompanionId } from '@/common/companions';
 import { EmotyRiveCharacter, isRiveRuntimeAvailable } from './EmotyRiveCharacter';
 
 export type AvatarState =
@@ -29,7 +30,7 @@ export type AvatarState =
   | 'celebrating'
   | 'supportive';
 
-export type AvatarGender = 'female' | 'male' | 'girl' | 'boy';
+export type AvatarGender = CompanionId | 'girl' | 'boy';
 
 export interface EmotyAvatarProps {
   gender?: AvatarGender;
@@ -171,7 +172,7 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
   live = false,
 }) => {
   // Gracefully read context if available without crashing outside provider
-  let contextGender: 'female' | 'male' = 'female';
+  let contextGender: CompanionId = 'female';
   try {
     const avatarCtx = useAvatar();
     if (avatarCtx?.avatarGender) {
@@ -183,6 +184,7 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
 
   const rawGender = propGender || contextGender;
   const effectiveGender = toEmotyCharacterId(rawGender);
+  const buddy = findCompanion(rawGender).buddy;
 
   const size = typeof rawSize === 'number' ? rawSize : (SIZE_MAP[rawSize] ?? 140);
   const rawState = propState ?? (propEmotion ? AVATAR_EMOTION_STATE[propEmotion] : 'idle');
@@ -196,7 +198,9 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
 
   // Rive character: only for companion presence, only when the character has a .riv and the
   // runtime is in this build. Status is tracked per source so switching character starts over.
-  const riveSource = live && character.riveAsset != null && isRiveRuntimeAvailable() ? character.riveAsset : null;
+  // Only Sun and Sprout can have an animated (Rive) version.
+  const hasRive = buddy === 'sun' || buddy === 'sprout';
+  const riveSource = live && character.riveAsset != null && isRiveRuntimeAvailable() && hasRive ? character.riveAsset : null;
   const [riveLoad, setRiveLoad] = useState<{ source: number | null; status: 'loading' | 'ready' | 'failed' }>({
     source: null,
     status: 'loading',
@@ -400,7 +404,7 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
             },
           ]}
         >
-          {!riveReady && <Buddy kind={effectiveGender === 'girl' ? 'sun' : 'sprout'} size={innerSize} />}
+          {!riveReady && <Buddy kind={buddy} size={innerSize} />}
           {character.blink && !riveReady && (
             <Animated.Image
               source={character.blink}

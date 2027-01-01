@@ -13,6 +13,7 @@ import { PushStatusRow } from "@/components/PushStatusRow";
 import * as SecureStore from "expo-secure-store";
 import * as LocalAuthentication from "expo-local-authentication";
 import { useAvatar, AvatarGender } from "@/context/AvatarContext";
+import { COMPANIONS } from "@/common/companions";
 import { EmotyAvatar } from "@/components/avatar/EmotyAvatar";
 import { useLanguage } from "@/context/LanguageContext";
 import { useVoice } from "@/context/VoiceContext";
@@ -139,14 +140,13 @@ export default function ProfileScreen() {
       Alert.alert(t("common.error"), t("profile.renameErrorEmpty"));
       return;
     }
-    const finalGender: AvatarGender = selectedGender === "male" ? "male" : "female";
     try {
       if (selectedLanguage && selectedLanguage !== language) {
         await setLanguage(selectedLanguage);
       }
       await setEmotyPreferences({
         name: trimmed,
-        avatarGender: finalGender,
+        avatarGender: selectedGender,
       });
       setShowRenameModal(false);
       Alert.alert(t("common.success"), t("profile.renameSuccess"));
@@ -452,64 +452,38 @@ export default function ProfileScreen() {
               <Text style={{ fontFamily: Theme.fontFamily.medium, fontSize: 11, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>
                 {t("profile.chooseAvatar")}
               </Text>
-              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
-                <TouchableOpacity
-                  style={{
-                    flex: 1,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    paddingVertical: 10,
-                    paddingHorizontal: 8,
-                    borderRadius: 12,
-                    borderWidth: 2,
-                    borderColor: selectedGender === 'female' ? colors.primary : '#E8E1DD',
-                    backgroundColor: selectedGender === 'female' ? colors.primary + '14' : colors.surface,
-                  }}
-                  onPress={() => setSelectedGender('female')}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t("profile.avatarGirl")}, ${selectedGender === 'female' ? 'selected' : 'not selected'}`}
-                >
-                  <EmotyAvatar gender="female" size="xs" state="happy" />
-                  <Text style={{
-                    fontFamily: selectedGender === 'female' ? Theme.fontFamily.bold : Theme.fontFamily.medium,
-                    fontSize: 14,
-                    color: selectedGender === 'female' ? colors.primary : colors.textSecondary,
-                  }}>
-                    {t("profile.avatarGirl")}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={{
-                    flex: 1,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    paddingVertical: 10,
-                    paddingHorizontal: 8,
-                    borderRadius: 12,
-                    borderWidth: 2,
-                    borderColor: selectedGender === 'male' ? colors.primary : '#E8E1DD',
-                    backgroundColor: selectedGender === 'male' ? colors.primary + '14' : colors.surface,
-                  }}
-                  onPress={() => setSelectedGender('male')}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t("profile.avatarBoy")}, ${selectedGender === 'male' ? 'selected' : 'not selected'}`}
-                >
-                  <EmotyAvatar gender="male" size="xs" state="happy" />
-                  <Text style={{
-                    fontFamily: selectedGender === 'male' ? Theme.fontFamily.bold : Theme.fontFamily.medium,
-                    fontSize: 14,
-                    color: selectedGender === 'male' ? colors.primary : colors.textSecondary,
-                  }}>
-                    {t("profile.avatarBoy")}
-                  </Text>
-                </TouchableOpacity>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginBottom: 16 }}>
+                {COMPANIONS.map(({ id, label }) => {
+                  const selected = selectedGender === id;
+                  return (
+                    <TouchableOpacity
+                      key={id}
+                      style={{
+                        width: '31%',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        borderWidth: 2,
+                        borderColor: selected ? colors.primary : '#E8E1DD',
+                        backgroundColor: selected ? colors.primary + '14' : colors.surface,
+                      }}
+                      onPress={() => setSelectedGender(id)}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t(label)}, ${selected ? 'selected' : 'not selected'}`}
+                    >
+                      <EmotyAvatar gender={id} size="sm" state="happy" interactive={false} />
+                      <Text style={{
+                        fontFamily: selected ? Theme.fontFamily.bold : Theme.fontFamily.medium,
+                        fontSize: 13,
+                        color: selected ? colors.primary : colors.textSecondary,
+                      }}>
+                        {t(label)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
               {/* Companion Name */}

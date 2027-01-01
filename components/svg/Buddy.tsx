@@ -16,6 +16,22 @@ const KINDS = {
     body: "M100 38c20 14 62 48 62 82 0 30-28 42-62 42s-62-12-62-42c0-34 42-68 62-82z",
     extra: "M101 40c-2-16 8-30 30-30 0 18-12 30-30 30z",
   },
+  cloud: {
+    fill: "#9CC9E8",
+    body: "M62 158c-24 0-36-16-32-34 2-13 12-20 22-21-2-22 14-40 34-36 6-18 40-22 50 2 22-4 38 14 32 34 16 6 20 24 10 40-6 10-18 15-30 15z",
+    extra: null,
+  },
+  moon: {
+    fill: "#C6C8EA",
+    body: "M100 36a64 64 0 1 1 0 128 64 64 0 1 1 0-128z",
+    // craters
+    extra: "M70 62a9 9 0 1 0 .1 0zM132 58a6 6 0 1 0 .1 0zM143 136a8 8 0 1 0 .1 0zM66 136a5 5 0 1 0 .1 0z",
+  },
+  star: {
+    fill: "#F4A9BC",
+    body: "M100 32L129 66L169 82L146 119L143 162L100 152L57 162L54 119L31 82L71 66z",
+    extra: null,
+  },
   mug: {
     fill: "#A9A2E0",
     body: "M48 56c34-8 70-8 104 0 2 36 0 62-10 84-8 18-26 22-42 22s-34-4-42-22c-10-22-12-48-10-84z",
@@ -43,8 +59,10 @@ export function Buddy({ kind, size }: { kind: BuddyKind; size: number }) {
         {kind === "mug" && <Path d="M150 74c30-2 30 44-4 46" stroke={fill} strokeWidth={13} strokeLinecap="round" fill="none" />}
         {extra && (kind === "mug"
           ? <Path d={extra} stroke={fill} strokeWidth={6} strokeLinecap="round" fill="none" />
-          : <Path d={extra} fill="#4F8A5B" />)}
-        <Path d={body} fill={fill} />
+          : kind === "sprout" && <Path d={extra} fill="#4F8A5B" />)}
+        {/* the star's points are rounded off by an outline in its own colour */}
+        <Path d={body} fill={fill} stroke={kind === "star" ? fill : "none"} strokeWidth={14} strokeLinejoin="round" />
+        {extra && kind === "moon" && <Path d={extra} fill="#A9ABD6" />}
         <G>
           <Circle cx={80} cy={96} r={14} fill="#FFFFFF" />
           <Circle cx={120} cy={96} r={14} fill="#FFFFFF" />

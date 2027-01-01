@@ -12,6 +12,7 @@ import {
   readStoredEmotyPreferences,
   storedEmotyPreferencesPatch,
 } from "../common/companionName";
+import { findCompanion } from "../common/companions";
 
 function sanitizeUser(u: any) {
   if (!u) return null;
@@ -769,8 +770,7 @@ export const completeOnboarding = mutation({
     // Process optional Emoty preferences or keep existing/default
     let validatedPrefs = readStoredEmotyPreferences(user);
     if (args.emotyPreferences) {
-      let g = (args.emotyPreferences.avatarGender || "female").toLowerCase().trim();
-      if (g !== "female" && g !== "male") g = "female";
+      const g = findCompanion(args.emotyPreferences.avatarGender).id;
 
       let rawName = args.emotyPreferences.name ? args.emotyPreferences.name.replace(/[\x00-\x1F\x7F]/g, "").trim() : "Emoty";
       if (rawName.length > 30) rawName = rawName.substring(0, 30).trim();
@@ -1615,10 +1615,7 @@ async function getEmotyPreferencesHandler(ctx: QueryCtx, args: ObjectType<typeof
 
   const prefs = readStoredEmotyPreferences(user);
   const name = getCompanionDisplayName(prefs?.name);
-  const avatarGender =
-    prefs?.avatarGender === "male" || prefs?.avatarGender === "female"
-      ? prefs.avatarGender
-      : "female";
+  const avatarGender = findCompanion(prefs?.avatarGender).id;
 
   return {
     name,
@@ -1658,16 +1655,11 @@ async function updateEmotyPreferencesHandler(ctx: MutationCtx, args: ObjectType<
   }
   if (!user) throw new Error("User not found");
 
-  // Validate avatarGender: must be "female" or "male"
+  // Validate avatarGender: unknown values fall back to the first companion
   const existingPrefs = readStoredEmotyPreferences(user);
   let validatedGender = existingPrefs?.avatarGender || "female";
   if (args.avatarGender !== undefined) {
-    const g = args.avatarGender.toLowerCase().trim();
-    if (g === "female" || g === "male") {
-      validatedGender = g;
-    } else {
-      validatedGender = "female";
-    }
+    validatedGender = findCompanion(args.avatarGender).id;
   }
 
   // Validate and sanitize custom name (strip control characters, trim, max length 30)

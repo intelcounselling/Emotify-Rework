@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { findCompanion, type CompanionId } from '@/common/companions';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useMutation, useConvexAuth } from 'convex/react';
 import { api } from '@/convex/_generated/api';
@@ -9,7 +10,7 @@ import { resolveAvatarPresentationState } from '@/common/avatarPresentation';
 import { useAccount } from "@/utils/useAccount";
 
 export type HomeEmotionCard = 'good' | 'calm' | 'low' | 'heavy';
-export type AvatarGender = 'female' | 'male';
+export type AvatarGender = CompanionId;
 
 export interface EmotionResolution {
   primaryEmotion: string; // 'happy' | 'calm' | 'sad' | 'worried'
@@ -98,8 +99,8 @@ export const AvatarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (cachedName && cachedName.trim().length > 0) {
           setAvatarNameState(getCompanionDisplayName(cachedName));
         }
-        if (cachedGender === 'female' || cachedGender === 'male') {
-          setAvatarGenderState(cachedGender);
+        if (cachedGender) {
+          setAvatarGenderState(findCompanion(cachedGender).id);
         }
       } catch (e) {
         console.error('Failed to load cached avatar preferences:', e);
@@ -117,8 +118,8 @@ export const AvatarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAvatarNameState(preferredName);
         AsyncStorage.setItem(ASYNC_KEY_NAME, preferredName).catch(() => {});
       }
-      if (prefs.avatarGender === 'female' || prefs.avatarGender === 'male') {
-        setAvatarGenderState(prefs.avatarGender);
+      if (prefs.avatarGender) {
+        setAvatarGenderState(findCompanion(prefs.avatarGender).id);
         AsyncStorage.setItem(ASYNC_KEY_GENDER, prefs.avatarGender).catch(() => {});
       }
     }
@@ -149,7 +150,7 @@ export const AvatarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Set avatar gender persistently
   const setAvatarGender = useCallback(
     async (gender: AvatarGender) => {
-      const validGender: AvatarGender = gender === 'male' ? 'male' : 'female';
+      const validGender = findCompanion(gender).id;
       setAvatarGenderState(validGender);
       try {
         await AsyncStorage.setItem(ASYNC_KEY_GENDER, validGender);
@@ -179,7 +180,7 @@ export const AvatarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       let validGender: AvatarGender | undefined = undefined;
       if (prefs.avatarGender !== undefined) {
-        validGender = prefs.avatarGender === 'male' ? 'male' : 'female';
+        validGender = findCompanion(prefs.avatarGender).id;
         setAvatarGenderState(validGender);
         await AsyncStorage.setItem(ASYNC_KEY_GENDER, validGender).catch(() => {});
       }

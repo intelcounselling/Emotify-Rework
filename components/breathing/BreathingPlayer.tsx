@@ -11,8 +11,8 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   Animated,
+  Easing,
   AccessibilityInfo,
   Platform,
 } from "react-native";
@@ -22,6 +22,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
+import { PressScale } from "@/components/ui/PressScale";
 import {
   BreathingPhase,
   BreathingProtocol,
@@ -46,6 +47,54 @@ export interface BreathingPlayerProps {
   subtitle?: string;
   themeColor?: string;
   enableHaptics?: boolean;
+  /** Pass a value to draw the breath yourself (1 = empty, 1.45 = full); the player then shows only words and controls. */
+  breath?: Animated.Value;
+  /** The current stage, and whether it is running (false while paused or finished). */
+  onStage?: (stage: BreathingPhase, moving: boolean) => void;
+}
+
+/** One bar per breath, filling smoothly between the clock's ticks; the current one swells. */
+function CycleBars({ count, done, pulsing }: { count: number; done: number; pulsing: boolean }) {
+  const fill = useRef(new Animated.Value(0)).current;
+  const pulse = useRef(new Animated.Value(1)).current;
+  const current = Math.min(count - 1, Math.max(0, Math.floor(done)));
+
+  useEffect(() => {
+    // ponytail: the engine ticks once a second, so each tick is eased over one second
+    Animated.timing(fill, { toValue: done, duration: 1000, easing: Easing.linear, useNativeDriver: false }).start();
+  }, [done, fill]);
+
+  useEffect(() => {
+    if (!pulsing) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.25, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+        Animated.timing(pulse, { toValue: 1, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      pulse.setValue(1);
+    };
+  }, [pulsing, current, pulse]);
+
+  return (
+    <View style={styles.cycleBars}>
+      {Array.from({ length: count }, (_, i) => (
+        <Animated.View key={i} style={[styles.cycleBar, i === current && { transform: [{ scaleY: pulse }] }]}>
+          <Animated.View
+            style={{
+              height: "100%",
+              borderRadius: 5,
+              backgroundColor: "#8B7FD0",
+              width: fill.interpolate({ inputRange: [i, i + 1], outputRange: ["0%", "100%"], extrapolate: "clamp" }),
+            }}
+          />
+        </Animated.View>
+      ))}
+    </View>
+  );
 }
 
 export function BreathingPlayer({
@@ -60,8 +109,10 @@ export function BreathingPlayer({
   onClose,
   title,
   subtitle,
-  themeColor = Colors.primary,
+  themeColor = "#33302D",
   enableHaptics = true,
+  breath,
+  onStage,
 }: BreathingPlayerProps) {
   const logSessionMutation = useMutation(api.breathing.logSession);
 
@@ -70,8 +121,7 @@ export function BreathingPlayer({
   const [screenReaderAnnouncement, setScreenReaderAnnouncement] = useState<string>("");
 
   // Animation values
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(0.4)).current;
+  const scaleAnim = useRef(breath ?? new Animated.Value(1)).current;
   const hasLoggedRef = useRef<boolean>(false);
 
   // Check reduced motion setting
@@ -97,6 +147,10 @@ export function BreathingPlayer({
     } catch {
       // Haptics optional; ignore if unavailable
     }
+  };
+
+  const tap = () => {
+    if (enableHaptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   };
 
   // Safe persistence handler (offline resilient)
@@ -149,31 +203,19 @@ export function BreathingPlayer({
             : protocol.restSeconds * 1000;
 
     if (newPhase === "INHALE") {
-      Animated.parallel([
-        Animated.timing(scaleAnim, {
-          toValue: 1.45,
-          duration: Math.max(300, phaseDurationMs),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0.85,
-          duration: Math.max(300, phaseDurationMs),
-          useNativeDriver: true,
-        }),
-      ]).start();
+      Animated.timing(scaleAnim, {
+        toValue: 1.45,
+        duration: Math.max(300, phaseDurationMs),
+        easing: Easing.inOut(Easing.sin),
+        useNativeDriver: true,
+      }).start();
     } else if (newPhase === "EXHALE") {
-      Animated.parallel([
-        Animated.timing(scaleAnim, {
-          toValue: 1.0,
-          duration: Math.max(300, phaseDurationMs),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0.35,
-          duration: Math.max(300, phaseDurationMs),
-          useNativeDriver: true,
-        }),
-      ]).start();
+      Animated.timing(scaleAnim, {
+        toValue: 1.0,
+        duration: Math.max(300, phaseDurationMs),
+        easing: Easing.inOut(Easing.sin),
+        useNativeDriver: true,
+      }).start();
     }
   };
 
@@ -202,12 +244,15 @@ export function BreathingPlayer({
 
   const activePhaseConfig = protocol.phaseLabels[engine.phase];
   const isRunning = engine.state === "ACTIVE";
+  useEffect(() => {
+    onStage?.(engine.phase, isRunning);
+  }, [engine.phase, isRunning, onStage]);
   const isPaused = engine.state === "PAUSED";
   const isComplete = engine.state === "COMPLETED";
 
   return (
     <View
-      style={styles.container}
+      style={[styles.container, breath && styles.fill]}
       accessible={true}
       accessibilityRole="none"
       accessibilityLabel={`Guided breathing: ${protocol.name}`}
@@ -221,85 +266,89 @@ export function BreathingPlayer({
         <Text>{screenReaderAnnouncement}</Text>
       </View>
 
-      {/* Header Info */}
-      <View style={styles.header}>
-        <Text style={styles.title}>{title || protocol.name}</Text>
-        <Text style={styles.subtitle}>
-          {subtitle || activePhaseConfig.instruction}
-        </Text>
-      </View>
+      {breath ? (
+        <>
+          <View
+            style={styles.words}
+            accessible={true}
+            accessibilityLabel={`${activePhaseConfig.display}. ${engine.phaseTimeRemainingSeconds} seconds remaining in this phase.`}
+          >
+            <Text style={styles.bigPhase}>{isComplete ? "Done" : activePhaseConfig.display}</Text>
+            <Text style={[styles.progressText, styles.onWater]}>
+              {Math.floor(engine.sessionRemainingSeconds / 60)}:
+              {(engine.sessionRemainingSeconds % 60).toString().padStart(2, "0")} left
+            </Text>
+          </View>
+          <View style={styles.fill} />
+        </>
+      ) : (
+        <>
+          {/* Header Info */}
+          <View style={styles.header}>
+            <Text style={styles.title}>{title || protocol.name}</Text>
+            <Text style={styles.subtitle}>
+              {subtitle || activePhaseConfig.instruction}
+            </Text>
+          </View>
 
-      {/* Central Visual Pacer */}
-      <View style={styles.visualContainer}>
-        {/* Background glow circle */}
-        <Animated.View
-          style={[
-            styles.glowCircle,
-            {
-              backgroundColor: themeColor,
-              opacity: reduceMotion ? 0.25 : pulseAnim,
-              transform: [{ scale: reduceMotion ? 1 : scaleAnim }],
-            },
-          ]}
-        />
+          {/* Pacer: a soft disc grows to meet the outline on the in-breath and settles on the out-breath */}
+          <View style={styles.visualContainer}>
+            <View style={styles.guide} />
+            <Animated.View
+              style={[styles.disc, { transform: [{ scale: scaleAnim.interpolate({ inputRange: [1, 1.45], outputRange: [0.68, 1] }) }] }]}
+            />
+            <View
+              style={styles.core}
+              accessible={true}
+              accessibilityLabel={`${activePhaseConfig.display}. ${engine.phaseTimeRemainingSeconds} seconds remaining in this phase.`}
+            >
+              <Text style={[styles.phaseTitle, { color: themeColor }]}>
+                {isComplete ? "Done" : activePhaseConfig.display}
+              </Text>
+              {!isComplete && <Text style={styles.phaseCountdown}>{engine.phaseTimeRemainingSeconds}</Text>}
+            </View>
+          </View>
 
-        {/* Foreground interactive circle */}
-        <View
-          style={[
-            styles.pacerCircle,
-            { borderColor: themeColor, backgroundColor: themeColor + "15" },
-          ]}
-          accessible={true}
-          accessibilityLabel={`${activePhaseConfig.display}. ${engine.phaseTimeRemainingSeconds} seconds remaining in this phase.`}
-        >
-          <Text style={[styles.phaseTitle, { color: themeColor }]}>
-            {activePhaseConfig.display}
-          </Text>
-          <Text style={styles.phaseCountdown}>
-            {engine.phaseTimeRemainingSeconds}s
-          </Text>
-        </View>
-      </View>
-
-      {/* Cycle & Overall Progress */}
-      <View style={styles.progressRow}>
-        <View style={styles.metricItem}>
-          <Text style={styles.metricLabel}>Cycle</Text>
-          <Text style={styles.metricValue}>
-            {engine.currentCycleIndex} of {engine.targetCycles}
-          </Text>
-        </View>
-
-        <View style={styles.metricDivider} />
-
-        <View style={styles.metricItem}>
-          <Text style={styles.metricLabel}>Time Remaining</Text>
-          <Text style={styles.metricValue}>
+          <CycleBars
+            count={engine.targetCycles}
+            done={
+              isComplete
+                ? engine.targetCycles
+                : engine.targetCycles -
+                  engine.sessionRemainingSeconds /
+                    (protocol.inhaleSeconds + protocol.holdSeconds + protocol.exhaleSeconds + protocol.restSeconds)
+            }
+            pulsing={isRunning && !reduceMotion}
+          />
+          <Text style={styles.timeLeft}>
             {Math.floor(engine.sessionRemainingSeconds / 60)}:
             {(engine.sessionRemainingSeconds % 60).toString().padStart(2, "0")}
           </Text>
-        </View>
-      </View>
+          <Text style={styles.progressText}>
+            left, breath {engine.currentCycleIndex} of {engine.targetCycles}
+          </Text>
+        </>
+      )}
 
       {/* Primary Control Buttons */}
       <View style={styles.controlsRow}>
         {isRunning && (
-          <TouchableOpacity
-            style={[styles.controlBtn, styles.pauseBtn]}
-            onPress={engine.pause}
+          <PressScale bouncy
+            style={[styles.controlBtn, { backgroundColor: themeColor }]}
+            onPress={() => { tap(); engine.pause(); }}
             accessibilityRole="button"
             accessibilityLabel="Pause breathing exercise"
             accessibilityHint="Pauses the exercise timer and animation"
           >
-            <Ionicons name="pause" size={22} color={Colors.text} />
-            <Text style={styles.controlBtnText}>Pause</Text>
-          </TouchableOpacity>
+            <Ionicons name="pause" size={22} color="#FFFFFF" />
+            <Text style={[styles.controlBtnText, { color: "#FFFFFF" }]}>Pause</Text>
+          </PressScale>
         )}
 
         {isPaused && (
-          <TouchableOpacity
+          <PressScale bouncy
             style={[styles.controlBtn, { backgroundColor: themeColor }]}
-            onPress={engine.resume}
+            onPress={() => { tap(); engine.resume(); }}
             accessibilityRole="button"
             accessibilityLabel="Resume breathing exercise"
             accessibilityHint="Resumes the exercise timer"
@@ -308,12 +357,13 @@ export function BreathingPlayer({
             <Text style={[styles.controlBtnText, { color: "#FFFFFF" }]}>
               Resume
             </Text>
-          </TouchableOpacity>
+          </PressScale>
         )}
 
-        <TouchableOpacity
-          style={[styles.controlBtn, styles.stopBtn]}
+        <PressScale bouncy
+          style={[styles.controlBtn, { backgroundColor: isComplete ? themeColor : "transparent" }]}
           onPress={() => {
+            tap();
             engine.stop();
             onClose?.();
           }}
@@ -321,15 +371,10 @@ export function BreathingPlayer({
           accessibilityLabel={isComplete ? "Done" : "Stop and Exit"}
           accessibilityHint="Ends the breathing session"
         >
-          <Ionicons
-            name={isComplete ? "checkmark" : "close"}
-            size={22}
-            color="#EF4444"
-          />
-          <Text style={[styles.controlBtnText, { color: "#EF4444" }]}>
-            {isComplete ? "Done" : "Stop & Exit"}
+          <Text style={[styles.controlBtnText, { color: isComplete ? "#FFFFFF" : breath ? "#1F1D1B" : "#55504B" }]}>
+            {isComplete ? "Done" : "End session"}
           </Text>
-        </TouchableOpacity>
+        </PressScale>
       </View>
     </View>
   );
@@ -341,6 +386,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: Theme.spacing.lg,
     width: "100%",
+  },
+  fill: {
+    flex: 1,
+  },
+  words: {
+    alignItems: "center",
+    marginTop: 48,
+  },
+  bigPhase: {
+    fontFamily: Theme.fontFamily.bold,
+    fontSize: 48,
+    color: "#33302D",
+    marginBottom: 4,
   },
   srOnly: {
     position: "absolute",
@@ -356,7 +414,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: Theme.fontSize.xl,
-    color: Colors.text,
+    color: "#33302D",
     textAlign: "center",
   },
   subtitle: {
@@ -368,80 +426,71 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   visualContainer: {
-    width: 220,
-    height: 220,
+    width: 300,
+    height: 280,
     alignItems: "center",
     justifyContent: "center",
-    marginVertical: Theme.spacing.lg,
+    marginBottom: Theme.spacing.xl,
   },
-  glowCircle: {
+  guide: {
     position: "absolute",
-    width: 180,
-    height: 180,
-    borderRadius: 90,
+    width: 256,
+    height: 256,
+    borderRadius: 128,
+    borderWidth: 2,
+    borderColor: "#D5D0F2",
   },
-  pacerCircle: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    borderWidth: 4,
+  disc: {
+    position: "absolute",
+    width: 236,
+    height: 236,
+    borderRadius: 118,
+    backgroundColor: "#FBD9C0",
+  },
+  core: {
     alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
   },
   phaseTitle: {
     fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.lg,
-    letterSpacing: 0.5,
+    fontSize: 28,
   },
   phaseCountdown: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.xxl,
-    color: Colors.text,
-    marginTop: 4,
-  },
-  progressRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    width: "100%",
-    backgroundColor: Colors.card || "#F8F7FF",
-    borderRadius: Theme.borderRadius.md,
-    paddingVertical: Theme.spacing.md,
-    marginVertical: Theme.spacing.lg,
-  },
-  metricItem: {
-    alignItems: "center",
-    flex: 1,
-  },
-  metricLabel: {
     fontFamily: Theme.fontFamily.medium,
-    fontSize: Theme.fontSize.xs,
-    color: Colors.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontSize: Theme.fontSize.xxl,
+    color: "#33302D",
   },
-  metricValue: {
+  cycleBars: {
+    flexDirection: "row",
+    gap: 8,
+    width: "70%",
+  },
+  cycleBar: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#EFE9E1",
+  },
+  timeLeft: {
     fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-    marginTop: 2,
+    fontSize: 30,
+    color: "#33302D",
+    textAlign: "center",
+    marginTop: 14,
+    fontVariant: ["tabular-nums"],
   },
-  metricDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: Colors.border || "#E8E1DD",
+  // dark enough to read on the pond's teal water
+  onWater: { color: "#1F1D1B" },
+  progressText: {
+    fontFamily: Theme.fontFamily.medium,
+    fontSize: Theme.fontSize.md,
+    color: Colors.textSecondary,
+    textAlign: "center",
   },
   controlsRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: Theme.spacing.md,
+    alignItems: "center",
+    marginTop: Theme.spacing.lg,
     width: "100%",
-    justifyContent: "center",
+    gap: 10,
   },
   controlBtn: {
     flexDirection: "row",
@@ -450,19 +499,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: Theme.borderRadius.full,
-    minWidth: 120,
-    minHeight: 48,
+    minWidth: 180,
+    minHeight: 52,
     gap: 6,
-  },
-  pauseBtn: {
-    backgroundColor: Colors.border || "#E8E1DD",
-  },
-  stopBtn: {
-    backgroundColor: "#FEE2E2",
   },
   controlBtnText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: Theme.fontSize.md,
-    color: Colors.text,
+    color: "#33302D",
   },
 });

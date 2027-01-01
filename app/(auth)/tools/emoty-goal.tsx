@@ -87,8 +87,7 @@ export default function EmotyGoalScreen() {
   const [selectedFeeling, setSelectedFeeling] = useState<ReflectionOption | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Animations
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  // Slide only: Android draws boxes around shadowed cards while their parent fades.
   const slideAnim = useRef(new Animated.Value(15)).current;
   const autoStartHandledRef = useRef(false);
 
@@ -99,20 +98,8 @@ export default function EmotyGoalScreen() {
   const completeGoalMutation = useMutation(api.microGoals.completeGoalWithFeeling);
 
   const animateIn = () => {
-    fadeAnim.setValue(0);
     slideAnim.setValue(15);
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    Animated.timing(slideAnim, { toValue: 0, duration: 300, useNativeDriver: true }).start();
   };
 
   // Sync initial query state
@@ -318,7 +305,7 @@ export default function EmotyGoalScreen() {
           <Animated.View
             style={[
               styles.contentCard,
-              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+              { transform: [{ translateY: slideAnim }] },
             ]}
           >
             {/* Emoty Avatar */}
@@ -387,7 +374,7 @@ export default function EmotyGoalScreen() {
           <Animated.View
             style={[
               styles.contentCard,
-              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+              { transform: [{ translateY: slideAnim }] },
             ]}
           >
             <View style={styles.avatarWrap}>
@@ -444,7 +431,7 @@ export default function EmotyGoalScreen() {
           <Animated.View
             style={[
               styles.contentCard,
-              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+              { transform: [{ translateY: slideAnim }] },
             ]}
           >
             <View style={styles.avatarWrap}>
@@ -494,7 +481,7 @@ export default function EmotyGoalScreen() {
           <Animated.View
             style={[
               styles.contentCard,
-              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+              { transform: [{ translateY: slideAnim }] },
             ]}
           >
             <View style={styles.avatarWrap}>
@@ -537,7 +524,7 @@ export default function EmotyGoalScreen() {
           <Animated.View
             style={[
               styles.contentCard,
-              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+              { transform: [{ translateY: slideAnim }] },
             ]}
           >
             <View style={styles.avatarWrap}>
@@ -574,7 +561,7 @@ export default function EmotyGoalScreen() {
           <Animated.View
             style={[
               styles.contentCard,
-              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+              { transform: [{ translateY: slideAnim }] },
             ]}
           >
             <View style={styles.avatarWrap}>

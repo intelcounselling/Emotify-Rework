@@ -116,9 +116,8 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
                   style={[
                     styles.voiceCard,
                     {
-                      backgroundColor: isSelected
-                        ? colors.primary + '08'
-                        : colors.background,
+                      // Must stay opaque: Android shows the card's shadow through a see-through fill.
+                      backgroundColor: colors.background,
                       borderColor: isSelected
                         ? colors.primary
                         : colors.border || 'rgba(0,0,0,0.06)',

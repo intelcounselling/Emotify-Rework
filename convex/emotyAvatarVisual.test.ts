@@ -2,6 +2,7 @@
 import { expect, test, describe } from "vitest";
 import fs from "fs";
 import path from "path";
+import { COMPANIONS, findCompanion } from "../common/companions";
 import {
   EMOTY_AVATAR_STATES,
   type EmotyAvatarState,
@@ -47,7 +48,10 @@ describe("AI-3 Step 6B: Avatar Visual Replacement (AVATAR-VISUAL-01 to AVATAR-VI
   test("AVATAR-VISUAL-02: EmotyAvatar renders the drawn character for each choice", () => {
     const componentCode = fs.readFileSync(avatarComponentPath, "utf-8");
 
-    expect(componentCode).toContain("kind={effectiveGender === 'girl' ? 'sun' : 'sprout'}");
+    expect(componentCode).toContain("<Buddy kind={buddy}");
+    expect(COMPANIONS.map((c) => findCompanion(c.id).buddy)).toEqual(["sun", "sprout", "cloud", "moon", "star", "mug"]);
+    // older spellings and unknown values still resolve
+    expect([findCompanion("boy").id, findCompanion("alien").id]).toEqual(["male", "female"]);
     expect(componentCode).toContain("getEmotyCharacter(effectiveGender)");
     // Must NOT contain old SVG human face geometry
     expect(componentCode).not.toContain("hairHighlight: hairGirlHighlight");

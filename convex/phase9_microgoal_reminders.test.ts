@@ -129,7 +129,7 @@ describe("Phase 9: MicroGoal Reminders, Rewards and Weekly Reinforcement", () =>
       expect(notifications).toHaveLength(1);
       expect(notifications[0].title).toBe("Emoty • Small steps count");
       expect(notifications[0].message).toContain("try now for just 2 minutes");
-      expect(notifications[0].dedupeKey).toBe(`microgoal_60m:${goalDocId}`);
+      expect(notifications[0].dedupeKey).toBe(`microgoal_60m:${studentId}:2026-10-21`);
 
       // Second evaluator run is completely idempotent (no duplicate notification)
       const res2 = await t.mutation(
@@ -137,6 +137,37 @@ describe("Phase 9: MicroGoal Reminders, Rewards and Weekly Reinforcement", () =>
         { nowMs: nowMs + 10 * 60 * 1000 }
       );
       expect(res2.sentCount).toBe(0);
+    });
+
+    test("P9-03b: Several open goals give one reminder per person per day", async () => {
+      const t = convexTest(schema, modules);
+      const nowMs = new Date("2026-10-21T12:00:00Z").getTime();
+      const studentId = await t.run((ctx) =>
+        ctx.db.insert("users", {
+          full_name: "Many Goals", email: "many@school.edu", role: "patient", status: "active", createdAt: nowMs - 200000,
+          notificationPreferences: { timezone: "UTC", quietHoursStart: 23, quietHoursEnd: 6 },
+        })
+      );
+      const addGoal = (createdAt: number) =>
+        t.run((ctx) =>
+          ctx.db.insert("microGoals", {
+            userId: studentId, goalId: "PA01", goalTitle: "Goal", goalDescription: "Goal", category: "PA",
+            difficulty: "easy", points: 1, completed: false, skipped: false, createdAt,
+          })
+        );
+      const sent = () => t.run((ctx) => ctx.db.query("notifications").collect());
+
+      for (let i = 0; i < 4; i++) await addGoal(nowMs - (65 + i) * 60 * 1000);
+      const first = await t.mutation(internal.routines.evaluateMicroGoalReminders, { nowMs });
+      expect(first.sentCount).toBe(1);
+      expect(await sent()).toHaveLength(1);
+      expect((await sent())[0].message).toBe("You have 4 small goals waiting. One is enough to start.");
+
+      // a goal that falls due later the same day does not ring again
+      await addGoal(nowMs - 45 * 60 * 1000);
+      const later = await t.mutation(internal.routines.evaluateMicroGoalReminders, { nowMs: nowMs + 30 * 60 * 1000 });
+      expect(later.sentCount).toBe(0);
+      expect(await sent()).toHaveLength(1);
     });
 
     test("P9-04: Completed and skipped goals do NOT receive reminder", async () => {
